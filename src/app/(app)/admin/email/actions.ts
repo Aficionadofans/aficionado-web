@@ -5,8 +5,6 @@ import { Resend } from 'resend'
 import { createClient } from '@/shared/lib/supabase/server'
 import MarkdownEmail from './MarkdownEmail'
 
-const resend = new Resend(process.env.RESEND_API_KEY)
-
 const ADMIN_EMAILS = [
   'devastatingdebater@gmail.com',
   'tamerlanium@gmail.com',
@@ -61,7 +59,16 @@ export async function sendEmailAction(
     return { success: false, message: 'Please enter a valid email address.' }
   }
 
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey) {
+    return {
+      success: false,
+      message: 'Email service is not configured (RESEND_API_KEY missing).',
+    }
+  }
+
   try {
+    const resend = new Resend(apiKey)
     // 3. Send email via Resend with conditional HTML/Markdown or plaintext
     let emailPayload: Parameters<typeof resend.emails.send>[0]
 

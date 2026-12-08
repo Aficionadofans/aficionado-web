@@ -62,7 +62,7 @@ export function LandingNav() {
         {/* Action Button (Exact White Pill Button Match) */}
         <div className="hidden md:flex items-center gap-3">
           <Link
-            href="/login"
+            href="/login?mode=signup"
             className="inline-flex items-center justify-center gap-1 rounded-full bg-white px-5 py-2 text-sm font-semibold text-black transition-all hover:bg-white/90 shadow-md"
           >
             <span>Get Started</span>
@@ -114,7 +114,7 @@ export function LandingNav() {
               Sign In
             </Link>
             <Link
-              href="/login"
+              href="/login?mode=signup"
               onClick={() => setMobileMenuOpen(false)}
               className="w-full text-center py-2.5 rounded-full bg-primary text-sm font-bold uppercase tracking-wider text-primary-foreground shadow-[0_0_16px_rgba(0,212,200,0.35)]"
             >

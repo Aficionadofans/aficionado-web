@@ -185,7 +185,7 @@ export function LandingHero() {
           className="flex flex-row items-center gap-4 mt-2"
         >
           <Link
-            href="/login"
+            href="/login?mode=signup"
             className="inline-flex items-center justify-center gap-1.5 framer-btn-primary"
           >
             <span>Start a Project</span>

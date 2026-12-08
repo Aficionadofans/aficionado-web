@@ -1,5 +1,6 @@
 'use server'
 
+import { headers } from 'next/headers'
 import { createClient } from '@/shared/lib/supabase/server'
 
 export async function submitTip(formData: FormData) {
@@ -27,9 +28,13 @@ export async function submitTip(formData: FormData) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
   if (!siteUrl) throw new Error('NEXT_PUBLIC_SITE_URL not configured')
 
+  const cookieHeader = (await headers()).get('cookie')
   const res = await fetch(`${siteUrl}/api/stripe/checkout`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(cookieHeader ? { cookie: cookieHeader } : {}),
+    },
     body: JSON.stringify({
       type: 'tip',
       amount: Math.round(amountNum * 100), // cents

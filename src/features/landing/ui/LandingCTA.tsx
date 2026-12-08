@@ -32,7 +32,7 @@ export function LandingCTA() {
 
           <div className="flex flex-col sm:flex-row items-center gap-4 mt-2">
             <Link
-              href="/login"
+              href="/login?mode=signup"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-primary text-black font-extrabold text-sm uppercase tracking-wider px-10 py-4 transition-all duration-300 hover:bg-primary-hover hover:shadow-[0_0_36px_rgba(0,212,200,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <span>Get Started Free</span>

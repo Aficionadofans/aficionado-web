@@ -3,6 +3,7 @@
 import { Compass, MapPin } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import type { Content, Profile } from '@/shared/types/database'
 import { RevealSection } from '@/shared/ui/motion/RevealSection'
 import { type Drop, DropZoneCarousel } from './DropZoneCarousel'
@@ -20,6 +21,8 @@ export type Video = Pick<Content, 'id' | 'description'> & {
 }
 
 export function FanFeed({ videos, drops }: { videos: Video[]; drops: Drop[] }) {
+  const router = useRouter()
+
   return (
     <div className="min-h-[100dvh] bg-[#0A0A0C]">
       {/* Drop Zone carousel at top */}
@@ -135,7 +138,7 @@ export function FanFeed({ videos, drops }: { videos: Video[]; drops: Drop[] }) {
                       type="button"
                       onClick={(e) => {
                         e.preventDefault()
-                        window.location.href = `/${video.creator}`
+                        router.push(`/${video.creator}`)
                       }}
                       className="text-white text-sm font-semibold hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded"
                       style={{ fontFamily: 'var(--font-heading)' }}

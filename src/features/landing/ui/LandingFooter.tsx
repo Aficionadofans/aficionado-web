@@ -96,7 +96,7 @@ export function LandingFooter() {
               Direct Payouts
             </NextLink>
             <NextLink
-              href="/login"
+              href="/login?mode=signup"
               className="text-muted-foreground hover:text-primary transition-colors"
             >
               Inner Circles

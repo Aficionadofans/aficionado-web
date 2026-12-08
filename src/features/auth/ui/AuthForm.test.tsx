@@ -16,8 +16,9 @@ vi.mock('@/app/login/actions', () => ({
 }))
 
 // Mock next/navigation — AuthForm reads useSearchParams
+const mockSearchParamsGet = vi.fn<(key: string) => string | null>(() => null)
 vi.mock('next/navigation', () => ({
-  useSearchParams: () => ({ get: () => null }),
+  useSearchParams: () => ({ get: mockSearchParamsGet }),
 }))
 
 // Mock Supabase client — not needed for these UI tests
@@ -51,6 +52,7 @@ async function fillSignupFields(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockSearchParamsGet.mockReturnValue(null)
   // Default: authAction returns null (no-op) so useActionState stays null
   mockAuthAction.mockResolvedValue(null)
 })
@@ -237,5 +239,26 @@ describe('AuthForm', () => {
 
     expect(zipInput.checkValidity()).toBe(false)
     expect(zipInput.validity.patternMismatch).toBe(true)
+  })
+
+  it('defaults to signup mode when ?mode=signup search param is present', () => {
+    mockSearchParamsGet.mockImplementation((key) => (key === 'mode' ? 'signup' : null))
+    render(<AuthForm />)
+
+    expect(screen.getByRole('heading', { name: /join aficionado/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /create account/i })).toBeInTheDocument()
+  })
+
+  it('displays login error messages returned by authAction', async () => {
+    mockAuthAction.mockResolvedValue({ error: 'Email not confirmed', success: null })
+
+    const user = userEvent.setup()
+    render(<AuthForm />)
+
+    await user.type(screen.getByPlaceholderText(/email address/i), 'test@example.com')
+    await user.type(screen.getByPlaceholderText(/password/i), 'password123')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(await screen.findByText(/email not confirmed/i)).toBeInTheDocument()
   })
 })

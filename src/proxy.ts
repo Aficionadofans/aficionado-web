@@ -49,7 +49,7 @@ export async function proxy(request: NextRequest) {
   const nextLevel = aalData?.nextLevel
 
   const { pathname } = request.nextUrl
-  const isProtected = PROTECTED_ROUTES.some((r) => pathname.startsWith(r))
+  const isProtected = PROTECTED_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`))
 
   // Unauthenticated on protected route → login
   if (isProtected && !user) {

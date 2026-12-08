@@ -56,19 +56,30 @@ function SubmitButton({ mode }: { mode: AuthMode }) {
   )
 }
 
+const enableOAuth = process.env.NEXT_PUBLIC_ENABLE_OAUTH === 'true'
+
+function isAuthMode(value: string | null): value is AuthMode {
+  return (
+    value === 'login' || value === 'signup' || value === 'magic_link' || value === 'forgot_password'
+  )
+}
+
 export function AuthForm() {
   const searchParams = useSearchParams()
   const defaultMessage = searchParams.get('message')
+  const requestedMode = searchParams.get('mode')
 
   const [state, formAction] = useActionState(authAction, null)
-  const [mode, setMode] = useState<AuthMode>('login')
+  const [mode, setMode] = useState<AuthMode>(isAuthMode(requestedMode) ? requestedMode : 'login')
   const [userType, setUserType] = useState<'aficionado' | 'fan'>('fan')
   const [checkboxError, setCheckboxError] = useState<string | null>(null)
+  const [oauthError, setOauthError] = useState<string | null>(null)
   const [submittedMode, setSubmittedMode] = useState<AuthMode | null>(null)
 
   const switchMode = (next: AuthMode) => {
     setMode(next)
     setCheckboxError(null)
+    setOauthError(null)
     setSubmittedMode(null)
   }
 
@@ -90,16 +101,25 @@ export function AuthForm() {
       }
     }
     setCheckboxError(null)
+    setOauthError(null)
     const supabase = createClient()
     const redirectParams = mode === 'signup' ? `?userType=${userType}` : ''
-    await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: `${window.location.origin}/auth/callback${redirectParams}` },
     })
+    if (error) {
+      setOauthError(error.message)
+    }
   }
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    if (mode !== 'signup') return
+    setOauthError(null)
+    if (mode !== 'signup') {
+      setCheckboxError(null)
+      setSubmittedMode(mode)
+      return
+    }
     const form = e.currentTarget
     const termsChecked = (form.elements.namedItem('terms') as HTMLInputElement)?.checked
     const creatorChecked =
@@ -124,6 +144,7 @@ export function AuthForm() {
 
   const displayError =
     checkboxError ??
+    oauthError ??
     (submittedMode === mode ? (state?.error ?? null) : null) ??
     (defaultMessage && !state?.success ? defaultMessage : null)
 
@@ -385,7 +406,7 @@ export function AuthForm() {
       </div>
 
       {/* OAuth */}
-      {(mode === 'login' || mode === 'signup') && (
+      {enableOAuth && (mode === 'login' || mode === 'signup') && (
         <div className="space-y-4 animate-fade-in-up">
           <div className="relative flex items-center gap-3">
             <div className="flex-1 h-px bg-border" />
