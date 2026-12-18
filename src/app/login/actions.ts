@@ -5,25 +5,50 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/shared/lib/supabase/server'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function authAction(_prevState: any, formData: FormData) {
-  const email = formData.get('email') as string
-  const password = formData.get('password') as string
-  const mode = formData.get('mode') as string
-  const userType = formData.get('userType') as string
+export type AuthActionState = {
+  error: string | null
+  success: string | null
+  pendingConfirmationEmail?: string | null
+} | null
+
+async function resolveOrigin(): Promise<string> {
+  const headersList = await headers()
+  const originHeader = headersList.get('origin')
+  if (originHeader) return originHeader
+
+  const forwardedHost = headersList.get('x-forwarded-host') ?? headersList.get('host')
+  if (forwardedHost) {
+    const proto = headersList.get('x-forwarded-proto') ?? 'https'
+    return `${proto}://${forwardedHost}`
+  }
+
+  return process.env.NEXT_PUBLIC_SITE_URL ?? 'https://aficionado.fans'
+}
+
+export async function authAction(
+  _prevState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const rawEmail = (formData.get('email') as string | null) ?? ''
+  const email = rawEmail.trim().toLowerCase()
+  const password = (formData.get('password') as string | null) ?? ''
+  const mode = (formData.get('mode') as string | null) ?? ''
+  const rawUserType = (formData.get('userType') as string | null) ?? ''
+  const userType = rawUserType === 'aficionado' ? 'aficionado' : 'fan'
   const rawZip = formData.get('zipCode') as string | null
   const zipCode = rawZip ? rawZip.trim() : ''
 
   const supabase = await createClient()
-  const headersList = await headers()
-  const origin =
-    headersList.get('origin') ?? process.env.NEXT_PUBLIC_SITE_URL ?? 'https://aficionado.fans'
+  const origin = await resolveOrigin()
 
   let redirectPath = ''
 
   try {
     if (mode === 'signup') {
       if (!email || !password) return { error: 'Email and password are required', success: null }
+      if (password.length < 6) {
+        return { error: 'Password must be at least 6 characters', success: null }
+      }
       if (zipCode && !/^\d{5}(-\d{4})?$/.test(zipCode)) {
         return { error: 'Invalid zip code format. Use 5 digits (e.g. 90210)', success: null }
       }
@@ -43,7 +68,35 @@ export async function authAction(_prevState: any, formData: FormData) {
       if (error) return { error: error.message, success: null }
 
       if (!data.session && data.user) {
-        return { success: 'Check your email for the confirmation link.', error: null }
+        // Supabase returns an empty identities array when the email is already registered.
+        if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          return {
+            error:
+              'An account with this email already exists. Please sign in or reset your password.',
+            success: null,
+          }
+        }
+        return {
+          success: 'Check your email for the confirmation link.',
+          error: null,
+          pendingConfirmationEmail: email,
+        }
+      }
+    } else if (mode === 'resend_confirmation') {
+      if (!email) return { error: 'Email is required to resend confirmation', success: null }
+
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: `${origin}/auth/callback`,
+        },
+      })
+      if (error) return { error: error.message, success: null }
+      return {
+        success: 'Confirmation email resent! Please check your inbox and spam folder.',
+        error: null,
+        pendingConfirmationEmail: email,
       }
     } else if (mode === 'login') {
       if (!email || !password) return { error: 'Email and password are required', success: null }

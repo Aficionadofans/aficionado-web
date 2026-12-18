@@ -261,4 +261,44 @@ describe('AuthForm', () => {
 
     expect(await screen.findByText(/email not confirmed/i)).toBeInTheDocument()
   })
+
+  it('submits valid signup form and shows confirmation resend option', async () => {
+    mockAuthAction.mockResolvedValue({
+      error: null,
+      success: 'Check your email for the confirmation link.',
+      pendingConfirmationEmail: 'newuser@example.com',
+    })
+
+    const user = await renderSignup()
+    await fillSignupFields(user)
+    await user.click(screen.getByRole('checkbox', { name: /terms of service/i }))
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+
+    await waitFor(() => expect(mockAuthAction).toHaveBeenCalledTimes(1))
+    const formData = mockAuthAction.mock.calls[0][1] as FormData
+    expect(formData.get('mode')).toBe('signup')
+    expect(formData.get('email')).toBe('test@example.com')
+    expect(formData.get('zipCode')).toBe('90210')
+
+    expect(
+      await screen.findByText(/check your email for the confirmation link/i),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /resend confirmation email/i })).toBeInTheDocument()
+  })
+
+  it('displays duplicate email signup error returned by authAction', async () => {
+    mockAuthAction.mockResolvedValue({
+      error: 'An account with this email already exists. Please sign in or reset your password.',
+      success: null,
+    })
+
+    const user = await renderSignup()
+    await fillSignupFields(user)
+    await user.click(screen.getByRole('checkbox', { name: /terms of service/i }))
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+
+    expect(
+      await screen.findByText(/an account with this email already exists/i),
+    ).toBeInTheDocument()
+  })
 })

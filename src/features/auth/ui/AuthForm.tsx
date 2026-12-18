@@ -1,7 +1,7 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { authAction } from '@/app/login/actions'
 import { createClient } from '@/shared/lib/supabase/client'
@@ -75,6 +75,12 @@ export function AuthForm() {
   const [checkboxError, setCheckboxError] = useState<string | null>(null)
   const [oauthError, setOauthError] = useState<string | null>(null)
   const [submittedMode, setSubmittedMode] = useState<AuthMode | null>(null)
+
+  useEffect(() => {
+    if (isAuthMode(requestedMode)) {
+      setMode(requestedMode)
+    }
+  }, [requestedMode])
 
   const switchMode = (next: AuthMode) => {
     setMode(next)
@@ -210,8 +216,28 @@ export function AuthForm() {
         style={{ animationDuration: '200ms', animationFillMode: 'both' }}
       >
         {displaySuccess ? (
-          <div className="text-primary text-sm text-center p-4 bg-primary/10 border border-primary/20 rounded-xl">
-            {displaySuccess}
+          <div className="space-y-4">
+            <div className="text-primary text-sm text-center p-4 bg-primary/10 border border-primary/20 rounded-xl">
+              {displaySuccess}
+            </div>
+            {state?.pendingConfirmationEmail && (
+              <form action={formAction} className="space-y-2">
+                <input type="hidden" name="mode" value="resend_confirmation" />
+                <input type="hidden" name="email" value={state.pendingConfirmationEmail} />
+                <Button type="submit" variant="glass" size="default" className="w-full">
+                  Resend confirmation email
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-full text-muted-foreground"
+                  onClick={() => switchMode('login')}
+                >
+                  Back to Sign In
+                </Button>
+              </form>
+            )}
           </div>
         ) : (
           <form action={formAction} onSubmit={handleSubmit} className="space-y-4">

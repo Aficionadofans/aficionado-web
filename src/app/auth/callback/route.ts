@@ -23,13 +23,18 @@ export async function GET(request: Request) {
   }
 
   const supabase = await createClient()
-  let authFailed = false
+  let authFailedMessage: string | null = null
 
   if (code) {
     const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
     if (exchangeError) {
       console.error('Code exchange error:', exchangeError.message)
-      authFailed = true
+      const isPkceVerifierError =
+        exchangeError.message.toLowerCase().includes('code verifier') ||
+        exchangeError.message.toLowerCase().includes('non-empty')
+      authFailedMessage = isPkceVerifierError
+        ? 'Your email may already be confirmed. Please sign in with your email and password.'
+        : 'Session could not be established. Please sign in again.'
     }
   } else if (tokenHash && type) {
     const { error: verifyError } = await supabase.auth.verifyOtp({
@@ -38,13 +43,14 @@ export async function GET(request: Request) {
     })
     if (verifyError) {
       console.error('OTP verify error:', verifyError.message)
-      authFailed = true
+      authFailedMessage =
+        'Confirmation link is invalid or expired. Please sign in or request a new link.'
     }
   }
 
-  if (authFailed) {
+  if (authFailedMessage) {
     const loginUrl = new URL('/login', request.url)
-    loginUrl.searchParams.set('message', 'Session could not be established. Please sign in again.')
+    loginUrl.searchParams.set('message', authFailedMessage)
     return NextResponse.redirect(loginUrl)
   }
 
@@ -68,7 +74,9 @@ export async function GET(request: Request) {
     }
   }
 
-  // Redirect to the originally requested page or home
-  const next = requestUrl.searchParams.get('next') ?? '/home'
+  // Redirect to the originally requested safe relative path, update-password for recovery, or /home
+  const rawNext = requestUrl.searchParams.get('next')
+  const defaultNext = type === 'recovery' ? '/update-password' : '/home'
+  const next = rawNext?.startsWith('/') && !rawNext.startsWith('//') ? rawNext : defaultNext
   return NextResponse.redirect(new URL(next, request.url))
 }
