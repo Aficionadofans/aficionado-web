@@ -95,6 +95,7 @@ export function CreateCircleModal({ isOpen, onClose, onSuccess }: CreateCircleMo
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('music')
+  const [isPrivate, setIsPrivate] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -127,6 +128,7 @@ export function CreateCircleModal({ isOpen, onClose, onSuccess }: CreateCircleMo
           name: name.trim(),
           description: description.trim() || undefined,
           owner_id: user.id,
+          is_private: isPrivate,
         })
         .select('id')
         .single()
@@ -250,6 +252,29 @@ export function CreateCircleModal({ isOpen, onClose, onSuccess }: CreateCircleMo
               placeholder="What is this circle about? Who is invited to join?"
               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-primary/60 focus:ring-1 focus:ring-primary/60 transition-all resize-none"
             />
+          </div>
+
+          {/* Access Tier */}
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/10">
+            <div>
+              <p className="text-xs font-semibold text-foreground">VIP Subscribers Only</p>
+              <p className="text-[11px] text-muted-foreground">
+                Require an active paid subscription to join and read messages.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isPrivate}
+              onClick={() => setIsPrivate(!isPrivate)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                isPrivate
+                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                  : 'bg-white/10 text-muted-foreground border border-white/15'
+              }`}
+            >
+              {isPrivate ? 'Private VIP' : 'Open Public'}
+            </button>
           </div>
 
           {/* Actions */}

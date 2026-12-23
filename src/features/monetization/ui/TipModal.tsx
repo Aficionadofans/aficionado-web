@@ -7,7 +7,16 @@ import { submitTip } from '@/app/monetization/actions'
 import { cn } from '@/lib/utils'
 import { Button } from '@/shared/ui/core'
 
-export function TipModal({ creatorId, onClose }: { creatorId: string; onClose: () => void }) {
+export function TipModal({
+  creatorId,
+  creatorUsername,
+  onClose,
+}: {
+  creatorId: string
+  creatorUsername?: string | null
+  onClose: () => void
+}) {
+  const displayHandle = creatorUsername || creatorId
   const [amount, setAmount] = useState<number>(10)
   const [customAmount, setCustomAmount] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -96,7 +105,7 @@ export function TipModal({ creatorId, onClose }: { creatorId: string; onClose: (
               <div className="text-center">
                 <h3 className="text-lg font-semibold text-foreground">Tip Sent!</h3>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  Thanks for supporting @{creatorId}.
+                  Thanks for supporting @{displayHandle}.
                 </p>
               </div>
             </div>
@@ -107,7 +116,7 @@ export function TipModal({ creatorId, onClose }: { creatorId: string; onClose: (
 
               <div className="text-center">
                 <p className="text-xs text-muted-foreground mb-3">
-                  Supporting <span className="font-semibold text-foreground">@{creatorId}</span>
+                  Supporting <span className="font-semibold text-foreground">@{displayHandle}</span>
                 </p>
                 {/* Big amount display */}
                 <div

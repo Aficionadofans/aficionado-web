@@ -27,9 +27,9 @@ export async function GET(req: Request) {
     // Fetch up to 10 ready videos awaiting moderation
     const { data: pendingVideos, error } = await supabaseAdmin
       .from('content')
-      .select('id, mux_playback_id, title')
+      .select('id, mux_playback_id, title, visibility')
       .eq('status', 'ready')
-      .eq('moderation_status', 'pending')
+      .eq('moderation_status', 'pending_review')
       .not('mux_playback_id', 'is', null)
       .limit(10)
 
@@ -45,13 +45,30 @@ export async function GET(req: Request) {
     const results = []
 
     for (const video of pendingVideos) {
-      const playbackId = video.mux_playback_id!
+      const playbackId = video.mux_playback_id
+      if (!playbackId) continue
+
+      let tokenQuery = ''
+      if (video.visibility === 'subscriber' || video.visibility === 'ppv') {
+        const signRes = await fetch(`${supabaseUrl}/functions/v1/api/mux/sign-thumbnail`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${serviceRoleKey}`,
+          },
+          body: JSON.stringify({ playbackId, contentId: video.id, width: 600 }),
+        })
+        if (signRes.ok) {
+          const { token } = (await signRes.json()) as { token?: string }
+          if (token) tokenQuery = `&token=${encodeURIComponent(token)}`
+        }
+      }
 
       // Sample 3 frame thumbnails from Mux at timestamps 1s, 5s, 10s
       const sampleThumbnails = [
-        `https://image.mux.com/${playbackId}/thumbnail.jpg?width=600&time=1`,
-        `https://image.mux.com/${playbackId}/thumbnail.jpg?width=600&time=5`,
-        `https://image.mux.com/${playbackId}/thumbnail.jpg?width=600&time=10`,
+        `https://image.mux.com/${playbackId}/thumbnail.jpg?width=600&time=1${tokenQuery}`,
+        `https://image.mux.com/${playbackId}/thumbnail.jpg?width=600&time=5${tokenQuery}`,
+        `https://image.mux.com/${playbackId}/thumbnail.jpg?width=600&time=10${tokenQuery}`,
       ]
 
       const modResult = await checkVideoThumbnails(sampleThumbnails)

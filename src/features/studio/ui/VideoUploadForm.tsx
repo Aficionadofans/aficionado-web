@@ -26,15 +26,31 @@ export function VideoUploadForm({
 
   const supabase = createClient()
 
+  const [isSuccess, setIsSuccess] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+
   // Custom endpoint logic for the Mux uploader to fetch the upload URL from our backend
   const getUploadUrl = async () => {
+    setUploadError(null)
+    if (!title.trim()) {
+      const msg = 'Please enter a video title before uploading.'
+      setUploadError(msg)
+      throw new Error(msg)
+    }
+    const parsedPrice = Number.parseFloat(pricePpv)
+    if (visibility === 'ppv' && (Number.isNaN(parsedPrice) || parsedPrice < 1)) {
+      const msg = 'Pay-Per-View price must be at least $1.00.'
+      setUploadError(msg)
+      throw new Error(msg)
+    }
+
     try {
       const { data, error } = await supabase.functions.invoke('api/mux/upload', {
         body: {
-          title: title || 'Untitled Video',
+          title: title.trim(),
           description,
           visibility,
-          pricePpv: visibility === 'ppv' ? parseFloat(pricePpv) : null,
+          pricePpv: visibility === 'ppv' ? parsedPrice : null,
           distributionMode,
           targetRadiusMiles: Number(targetRadiusMiles),
           targetZips:
@@ -46,18 +62,20 @@ export function VideoUploadForm({
               : undefined,
         },
       })
-      if (error) throw error
+      if (error) throw new Error(error.message || 'Could not start upload')
+      if (!data?.url) throw new Error('Upload URL missing from server response')
       _onUploadStart?.(data.contentId)
       return data.url
     } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Upload initialization failed'
+      setUploadError(msg)
       console.error('Upload error:', e)
       throw e
     }
   }
 
-  const [isSuccess, setIsSuccess] = useState(false)
-
   const handleUploadSuccess = () => {
+    setUploadError(null)
     setIsSuccess(true)
     _onUploadSuccess?.()
     setTitle('')
@@ -66,6 +84,18 @@ export function VideoUploadForm({
 
   return (
     <div className="liquid-glass p-6 animate-fade-in-up">
+      {uploadError && (
+        <div className="mb-6 p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm font-semibold flex items-center justify-between animate-fade-in">
+          <span>{uploadError}</span>
+          <button
+            type="button"
+            onClick={() => setUploadError(null)}
+            className="text-xs underline hover:opacity-80"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {isSuccess && (
         <div className="mb-6 p-4 rounded-xl bg-primary/10 border border-primary/30 text-primary text-sm font-semibold flex items-center justify-between animate-fade-in">
           <span>
@@ -229,6 +259,12 @@ export function VideoUploadForm({
           <MuxUploader
             endpoint={getUploadUrl}
             onSuccess={handleUploadSuccess}
+            onUploadError={() => {
+              setUploadError(
+                (prev) =>
+                  prev || 'Video upload failed. Please check your creator account and try again.',
+              )
+            }}
             className="mux-uploader-custom mx-auto"
           />
           <p className="text-xs text-muted-foreground mt-4">

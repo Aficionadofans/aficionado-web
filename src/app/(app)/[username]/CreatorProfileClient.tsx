@@ -1,34 +1,54 @@
 'use client'
 
-import { ArrowLeft, Grip, Lock, MapPin, Play } from 'lucide-react'
+import { ArrowLeft, Grip, Lock, MapPin, Play, UserCheck, UserPlus } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { InnerCircleView } from '@/features/circles/ui/InnerCircleView'
+import { TipModal } from '@/features/monetization/ui/TipModal'
 import { cn } from '@/lib/utils'
-import type { Content, Profile } from '@/shared/types/database'
+import { createClient } from '@/shared/lib/supabase/client'
+import type { CreatorContentTeaser, Profile } from '@/shared/types/database'
 
 interface Props {
-  profile: Pick<Profile, 'id' | 'username' | 'bio' | 'avatar_url' | 'user_type'> & {
+  profile: Pick<
+    Profile,
+    'id' | 'username' | 'bio' | 'avatar_url' | 'user_type' | 'monthly_price_cents'
+  > & {
     zip_code?: string | null
   }
-  contentItems: Pick<Content, 'id' | 'mux_playback_id' | 'title' | 'description' | 'visibility'>[]
+  contentItems: CreatorContentTeaser[]
   circleId: string
+  circleIsPrivate?: boolean
   source?: string
   isLocalCollab?: boolean
+  isOwner?: boolean
+  initialFollowing?: boolean
+  initialSubscribed?: boolean
 }
 
 export function CreatorProfileClient({
   profile,
   contentItems,
   circleId,
+  circleIsPrivate = true,
   source,
   isLocalCollab = false,
+  isOwner = false,
+  initialFollowing = false,
+  initialSubscribed = false,
 }: Props) {
   const router = useRouter()
+  const supabase = createClient()
   const [activeTab, setActiveTab] = useState<'feed' | 'circle'>('feed')
   const [scrolled, setScrolled] = useState(false)
+  const [isFollowing, setIsFollowing] = useState(initialFollowing)
+  const [isSubscribed] = useState(initialSubscribed)
+  const [followLoading, setFollowLoading] = useState(false)
+  const [subscribing, setSubscribing] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [isTipModalOpen, setIsTipModalOpen] = useState(false)
 
   useEffect(() => {
     const handleScroll = () => {
@@ -37,6 +57,74 @@ export function CreatorProfileClient({
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
+
+  const handleToggleFollow = async () => {
+    if (isOwner || followLoading) return
+    setFollowLoading(true)
+    setActionError(null)
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) {
+        router.push(`/login?next=/${encodeURIComponent(profile.username || profile.id)}`)
+        return
+      }
+      if (isFollowing) {
+        const { error } = await supabase
+          .from('follows')
+          .delete()
+          .eq('follower_id', user.id)
+          .eq('creator_id', profile.id)
+        if (error) throw error
+        setIsFollowing(false)
+      } else {
+        const { error } = await supabase.from('follows').insert({
+          follower_id: user.id,
+          creator_id: profile.id,
+        })
+        if (error) throw error
+        setIsFollowing(true)
+      }
+      router.refresh()
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update follow status')
+    } finally {
+      setFollowLoading(false)
+    }
+  }
+
+  const handleSubscribe = async () => {
+    if (isOwner || isSubscribed || subscribing) return
+    setSubscribing(true)
+    setActionError(null)
+    try {
+      const nextPath = `/${encodeURIComponent(profile.username || profile.id)}`
+      const res = await fetch('/api/stripe/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'subscription',
+          creatorId: profile.id,
+          nextPath,
+        }),
+      })
+      if (res.status === 401) {
+        router.push(`/login?next=${encodeURIComponent(nextPath)}`)
+        return
+      }
+      const data = (await res.json()) as { url?: string; error?: string }
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || 'Could not start subscription checkout')
+      }
+      window.location.href = data.url
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Subscription checkout failed')
+      setSubscribing(false)
+    }
+  }
+
+  const monthlyPriceLabel = `$${((profile.monthly_price_cents ?? 999) / 100).toFixed(2)}/mo`
 
   return (
     <div className="min-h-[100dvh] bg-background text-foreground flex flex-col relative overflow-hidden pb-16 md:pb-6">
@@ -84,7 +172,7 @@ export function CreatorProfileClient({
                 scrolled ? 'text-sm' : 'text-lg tracking-tight',
               )}
             >
-              <span>@{profile.username}</span>
+              <span>@{profile.username || 'creator'}</span>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 border border-primary/30 text-[10px] font-bold text-primary uppercase tracking-widest shadow-[0_0_10px_rgba(245,158,11,0.2)]">
                 Verified
               </span>
@@ -98,7 +186,7 @@ export function CreatorProfileClient({
         <div className="bg-primary/10 border-b border-primary/20 py-2.5 px-4 text-center animate-in slide-in-from-top-4 duration-500">
           <p className="text-sm text-primary font-bold tracking-tight">
             Welcome, {source.charAt(0).toUpperCase() + source.slice(1)} supporters! @
-            {profile.username} has a special Inner Circle space for you here.
+            {profile.username || 'creator'} has a special Inner Circle space for you here.
           </p>
         </div>
       )}
@@ -108,12 +196,10 @@ export function CreatorProfileClient({
         className="clipcut-hero-gradient flex flex-col items-center pt-10 pb-8 px-6 gap-4 animate-fade-in-up"
         style={{ animationDelay: '80ms' }}
       >
-        {/* Editorial label */}
         <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
           01 / CREATOR PROFILE
         </span>
 
-        {/* Avatar */}
         {profile.avatar_url ? (
           <div className="relative">
             <Image
@@ -128,64 +214,88 @@ export function CreatorProfileClient({
           <div className="w-24 h-24 rounded-full bg-white/10 ring-2 ring-primary/60 glow-teal" />
         )}
 
-        {/* Display name */}
         <h1
           className="font-black text-3xl md:text-4xl text-off-white"
           style={{ fontFamily: 'var(--font-heading)', letterSpacing: '-0.03em' }}
         >
-          @{profile.username}
+          @{profile.username || 'creator'}
         </h1>
 
-        {/* Verified badge */}
         <span className="clipcut-pill">✓ Verified</span>
 
         {/* CTA Buttons */}
-        <div className="flex items-center gap-3 mt-1">
-          <button
-            type="button"
-            className="clipcut-pill inline-flex items-center justify-center rounded-full px-6 py-2.5 text-sm font-bold shadow-[0_0_20px_rgba(0,212,200,0.3)] hover:shadow-[0_0_28px_rgba(0,212,200,0.5)] transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-          >
-            Subscribe
-          </button>
-          <button
-            type="button"
-            className="rounded-full px-6 py-2.5 text-sm font-bold transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
-            style={{
-              background: 'var(--color-monetization, #F59E0B)',
-              color: '#080808',
-              boxShadow: '0 0 16px rgba(245,158,11,0.3)',
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.boxShadow = '0 0 24px rgba(245,158,11,0.5)')
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.boxShadow = '0 0 16px rgba(245,158,11,0.3)')
-            }
-          >
-            Tip ✦
-          </button>
-          {isLocalCollab && (
+        {!isOwner && (
+          <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
             <button
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
-              style={{
-                background: 'linear-gradient(135deg, rgba(0,212,200,0.15), rgba(16,185,129,0.15))',
-                border: '1px solid rgba(0,212,200,0.4)',
-                color: '#00D4C8',
-                boxShadow: '0 0 16px rgba(0,212,200,0.2)',
-              }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.boxShadow = '0 0 24px rgba(0,212,200,0.4)')
-              }
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.boxShadow = '0 0 16px rgba(0,212,200,0.2)')
-              }
+              onClick={handleToggleFollow}
+              disabled={followLoading}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold border transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-60',
+                isFollowing
+                  ? 'bg-primary/15 border-primary/40 text-primary'
+                  : 'bg-white/5 border-white/15 text-off-white hover:bg-white/10',
+              )}
             >
-              <MapPin className="w-3.5 h-3.5" />
-              Collab?
+              {isFollowing ? (
+                <>
+                  <UserCheck className="w-4 h-4" />
+                  Following
+                </>
+              ) : (
+                <>
+                  <UserPlus className="w-4 h-4" />
+                  Follow
+                </>
+              )}
             </button>
-          )}
-        </div>
+
+            <button
+              type="button"
+              onClick={handleSubscribe}
+              disabled={subscribing || isSubscribed}
+              className="clipcut-pill inline-flex items-center justify-center rounded-full px-6 py-2.5 text-sm font-bold shadow-[0_0_20px_rgba(0,212,200,0.3)] hover:shadow-[0_0_28px_rgba(0,212,200,0.5)] transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:opacity-70"
+            >
+              {isSubscribed
+                ? '✓ VIP Subscribed'
+                : subscribing
+                  ? 'Opening Checkout…'
+                  : `Subscribe (${monthlyPriceLabel})`}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsTipModalOpen(true)}
+              className="rounded-full px-6 py-2.5 text-sm font-bold transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+              style={{
+                background: 'var(--color-monetization, #F59E0B)',
+                color: '#080808',
+                boxShadow: '0 0 16px rgba(245,158,11,0.3)',
+              }}
+            >
+              Tip ✦
+            </button>
+
+            {isLocalCollab && (
+              <Link
+                href={circleId ? `/communities/${circleId}` : '/communities'}
+                className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-bold transition-all hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                style={{
+                  background:
+                    'linear-gradient(135deg, rgba(0,212,200,0.15), rgba(16,185,129,0.15))',
+                  border: '1px solid rgba(0,212,200,0.4)',
+                  color: '#00D4C8',
+                  boxShadow: '0 0 16px rgba(0,212,200,0.2)',
+                }}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                Collab?
+              </Link>
+            )}
+          </div>
+        )}
+
+        {actionError && <p className="text-xs text-red-400 font-medium">{actionError}</p>}
       </div>
 
       {/* Bio */}
@@ -204,7 +314,6 @@ export function CreatorProfileClient({
           role="tablist"
           aria-label="Creator Profile Views"
         >
-          {/* Active indicator pill */}
           <div
             className={cn(
               'absolute inset-y-1 rounded-full bg-primary/20 border border-primary/30 transition-all duration-300 ease-out shadow-[0_0_15px_rgba(245,158,11,0.25)]',
@@ -253,10 +362,10 @@ export function CreatorProfileClient({
               <div className="w-16 h-16 rounded-2xl bg-white/5 border border-white/5 flex items-center justify-center mb-4">
                 <Play className="w-8 h-8 opacity-40" />
               </div>
-              <p className="text-sm">No public content available yet.</p>
+              <p className="text-sm">No content available yet.</p>
             </div>
           ) : (
-            <section className="grid grid-cols-3 gap-0.5 p-0.5" aria-label="Public Video Grid">
+            <section className="grid grid-cols-3 gap-0.5 p-0.5" aria-label="Creator Video Grid">
               {contentItems.map((item, index) => (
                 <Link
                   key={item.id}
@@ -268,9 +377,9 @@ export function CreatorProfileClient({
                     animationDelay: `${index * 0.05}s`,
                   }}
                 >
-                  {item.mux_playback_id ? (
+                  {item.is_unlocked && item.mux_playback_id ? (
                     <Image
-                      src={`/api/mux/thumbnail?playbackId=${item.mux_playback_id}&width=400`}
+                      src={`/api/mux/thumbnail?playbackId=${encodeURIComponent(item.mux_playback_id)}&contentId=${encodeURIComponent(item.id)}&width=400`}
                       alt={item.title || 'Video thumbnail'}
                       fill
                       unoptimized
@@ -281,22 +390,32 @@ export function CreatorProfileClient({
                       <Play className="w-6 h-6 text-white/30" />
                     </div>
                   )}
-                  {(item.visibility === 'subscriber' || item.visibility === 'ppv') && (
-                    <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center">
+                  {!item.is_unlocked && (
+                    <div className="absolute inset-0 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center gap-1.5 p-2 text-center">
                       <div className="w-8 h-8 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shadow-[0_0_10px_rgba(245,158,11,0.3)]">
                         <Lock className="w-4 h-4 text-amber-500" />
                       </div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                        {item.visibility === 'ppv' && item.price_ppv
+                          ? `$${Number(item.price_ppv).toFixed(2)}`
+                          : 'VIP'}
+                      </span>
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-3">
-                    <Play className="w-6 h-6 text-white drop-shadow-md" />
+                    <span className="text-xs font-semibold text-white truncate">{item.title}</span>
                   </div>
                 </Link>
               ))}
             </section>
           )
         ) : circleId ? (
-          <InnerCircleView username={profile.username || 'Creator'} circleId={circleId} />
+          <InnerCircleView
+            username={profile.username || 'Creator'}
+            ownerId={profile.id}
+            circleId={circleId}
+            isPrivate={circleIsPrivate}
+          />
         ) : (
           <div className="flex flex-col items-center justify-center h-64 text-muted-foreground animate-fade-in-up">
             <div className="w-16 h-16 rounded-2xl bg-amber-500/5 border border-amber-500/10 flex items-center justify-center mb-4">
@@ -306,6 +425,14 @@ export function CreatorProfileClient({
           </div>
         )}
       </div>
+
+      {isTipModalOpen && (
+        <TipModal
+          creatorId={profile.id}
+          creatorUsername={profile.username}
+          onClose={() => setIsTipModalOpen(false)}
+        />
+      )}
     </div>
   )
 }

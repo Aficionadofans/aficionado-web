@@ -36,6 +36,7 @@ export function CreateDropModal({ onClose }: { onClose: () => void }) {
   const [showUploader, setShowUploader] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
   const [uploadComplete, setUploadComplete] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const [contentId, setContentId] = useState<string | null>(null)
   const [visibility, setVisibility] = useState<'public' | 'subscriber' | 'ppv'>('subscriber')
   const [pricePpv, setPricePpv] = useState('4.99')
@@ -48,6 +49,14 @@ export function CreateDropModal({ onClose }: { onClose: () => void }) {
 
   // Mux uploader endpoint — creates a content record and returns the direct upload URL
   const getUploadUrl = async () => {
+    setUploadError(null)
+    const parsedPrice = Number.parseFloat(pricePpv)
+    if (visibility === 'ppv' && (Number.isNaN(parsedPrice) || parsedPrice < 1)) {
+      const msg = 'Pay-Per-View price must be at least $1.00.'
+      setUploadError(msg)
+      throw new Error(msg)
+    }
+
     try {
       setIsUploading(true)
       const { data, error } = await supabase.functions.invoke('api/mux/upload', {
@@ -55,7 +64,7 @@ export function CreateDropModal({ onClose }: { onClose: () => void }) {
           title: 'Drop Media',
           description: '',
           visibility,
-          pricePpv: visibility === 'ppv' ? Number(pricePpv) : undefined,
+          pricePpv: visibility === 'ppv' ? parsedPrice : undefined,
           distributionMode,
           targetRadiusMiles: Number(targetRadiusMiles),
           targetZips:
@@ -67,11 +76,13 @@ export function CreateDropModal({ onClose }: { onClose: () => void }) {
               : undefined,
         },
       })
-      if (error) throw error
+      if (error) throw new Error(error.message || 'Could not start upload')
+      if (!data?.url) throw new Error('Upload URL missing from server response')
       setContentId(data.contentId)
       return data.url
     } catch (e) {
       setIsUploading(false)
+      setUploadError(e instanceof Error ? e.message : 'Upload failed')
       console.error('Upload error:', e)
       throw e
     }
@@ -79,12 +90,14 @@ export function CreateDropModal({ onClose }: { onClose: () => void }) {
 
   const handleUploadSuccess = () => {
     setIsUploading(false)
+    setUploadError(null)
     setUploadComplete(true)
   }
 
   const handleRemoveMedia = () => {
     setShowUploader(false)
     setUploadComplete(false)
+    setUploadError(null)
     setContentId(null)
     setIsUploading(false)
   }
@@ -276,10 +289,23 @@ export function CreateDropModal({ onClose }: { onClose: () => void }) {
                   </div>
                 ) : (
                   <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
+                    {uploadError && (
+                      <div className="mb-3 p-2.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-medium">
+                        {uploadError}
+                      </div>
+                    )}
                     <Film className="w-8 h-8 text-muted-foreground mx-auto mb-3" />
                     <MuxUploader
                       endpoint={getUploadUrl}
                       onSuccess={handleUploadSuccess}
+                      onUploadError={() => {
+                        setIsUploading(false)
+                        setUploadError(
+                          (prev) =>
+                            prev ||
+                            'Upload failed. Ensure your creator account is active and try again.',
+                        )
+                      }}
                       className="mux-uploader-custom mx-auto"
                     />
                     <p className="text-xs text-muted-foreground mt-3">

@@ -25,23 +25,17 @@ export async function createPost(formData: FormData) {
     await supabase.from('profiles').update({ ai_tone: aiTone }).eq('id', user.id)
   }
 
-  // If a content_id was provided, look up the mux_playback_id or fallback to content route
   let mediaUrl: string | null = null
   if (contentId) {
-    const { data: contentRecord } = await supabase
-      .from('content')
-      .select('mux_playback_id')
-      .eq('id', contentId)
-      .single()
-
-    if (contentRecord?.mux_playback_id) {
-      mediaUrl = `mux:${contentRecord.mux_playback_id}`
-    } else {
-      mediaUrl = `/content/${contentId}`
-    }
+    // Always store an internal app route instead of raw mux: protocol links
+    mediaUrl = `/content/${contentId}`
 
     if (content?.trim()) {
-      await supabase.from('content').update({ description: content.trim() }).eq('id', contentId)
+      await supabase
+        .from('content')
+        .update({ description: content.trim() })
+        .eq('id', contentId)
+        .eq('author_id', user.id)
     }
   }
 

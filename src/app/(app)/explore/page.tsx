@@ -58,11 +58,25 @@ export default async function ExplorePage() {
     localCreators = data ?? []
   }
 
-  // Fetch only a strictly curated, finite number of items
-  const { data: featuredCreators } = await supabase
+  // Fetch only a strictly curated, finite number of items (excluding blocked creators)
+  const [{ data: blockedRows }, { data: followRows }] = user
+    ? await Promise.all([
+        supabase.from('blocked_users').select('blocked_id').eq('blocker_id', user.id),
+        supabase.from('follows').select('creator_id').eq('follower_id', user.id),
+      ])
+    : [{ data: [] }, { data: [] }]
+
+  const blockedIds = new Set((blockedRows ?? []).map((b) => b.blocked_id))
+  const followedIds = new Set((followRows ?? []).map((f) => f.creator_id))
+
+  const { data: featuredCreatorsRaw } = await supabase
     .from('profiles')
-    .select('id, avatar_url, ai_tone, bio')
-    .limit(4) // Strictly limit to 4 per day
+    .select('id, username, avatar_url, ai_tone, bio')
+    .limit(8)
+
+  const featuredCreators = (featuredCreatorsRaw ?? [])
+    .filter((c) => !blockedIds.has(c.id))
+    .slice(0, 4)
 
   const { data: activeCircles } = await supabase
     .from('circles')
@@ -133,7 +147,12 @@ export default async function ExplorePage() {
               {featuredCreators && featuredCreators.length > 0 ? (
                 featuredCreators.map((creator, index) => (
                   <RevealSection key={creator.id} delay={index * 80}>
-                    <CuratorCard creator={creator} index={index} />
+                    <CuratorCard
+                      creator={creator}
+                      index={index}
+                      initialFollowing={followedIds.has(creator.id)}
+                      isOwnProfile={user?.id === creator.id}
+                    />
                   </RevealSection>
                 ))
               ) : (

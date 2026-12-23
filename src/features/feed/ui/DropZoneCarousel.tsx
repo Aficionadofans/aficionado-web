@@ -105,7 +105,7 @@ export function DropZoneCarousel({ drops }: { drops: Drop[] }) {
           </header>
 
           <div className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-6">
-            {activeDrop.mediaUrl ? (
+            {activeDrop.mediaUrl && !activeDrop.mediaUrl.startsWith('mux:') ? (
               <Link href={activeDrop.mediaUrl} className="flex flex-col items-center gap-6">
                 {/* Play button */}
                 <div

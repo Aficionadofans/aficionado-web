@@ -75,7 +75,7 @@ export function FanFeed({ videos, drops }: { videos: Video[]; drops: Drop[] }) {
         ) : (
           videos.map((video, index) => {
             const thumbnailUrl = video.playbackId
-              ? `/api/mux/thumbnail?playbackId=${video.playbackId}&width=400`
+              ? `/api/mux/thumbnail?playbackId=${encodeURIComponent(video.playbackId)}&contentId=${encodeURIComponent(video.id)}&width=400`
               : null
             const card = (
               <Link
@@ -122,12 +122,14 @@ export function FanFeed({ videos, drops }: { videos: Video[]; drops: Drop[] }) {
                     <div className="absolute top-3 right-3 z-10">
                       <span
                         className={`px-2 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md text-white backdrop-blur-sm ${
-                          video.moderationStatus === 'pending'
+                          video.moderationStatus === 'pending_review'
                             ? 'bg-amber-500/80 border border-amber-500/30'
                             : 'bg-red-500/80 border border-red-500/30'
                         }`}
                       >
-                        {video.moderationStatus === 'pending' ? 'Pending Moderation' : 'Rejected'}
+                        {video.moderationStatus === 'pending_review'
+                          ? 'Pending Review'
+                          : 'Rejected'}
                       </span>
                     </div>
                   )}

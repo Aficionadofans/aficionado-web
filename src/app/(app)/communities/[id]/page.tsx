@@ -15,7 +15,9 @@ export default async function CommunityCircleDetailPage({
   // 1. Fetch circle details
   const { data: circle } = await supabase
     .from('circles')
-    .select('id, name, description, owner_id, created_at, profiles!inner(username, avatar_url)')
+    .select(
+      'id, name, description, owner_id, is_private, created_at, profiles!inner(username, avatar_url)',
+    )
     .eq('id', id)
     .single()
 
@@ -23,11 +25,11 @@ export default async function CommunityCircleDetailPage({
     notFound()
   }
 
-  // 2. Count members
-  const { count: memberCount } = await supabase
-    .from('circle_members')
-    .select('*', { count: 'exact', head: true })
-    .eq('circle_id', id)
+  // 2. Count members via privacy-safe SECURITY DEFINER RPC
+  const { data: countRows } = await supabase.rpc('get_circle_member_counts', {
+    p_circle_ids: [id],
+  })
+  const memberCount = countRows?.[0]?.member_count ?? 1
 
   const ownerProfile = Array.isArray(circle.profiles) ? circle.profiles[0] : circle.profiles
   const ownerUsername = (ownerProfile as { username?: string })?.username ?? 'aficionado'
@@ -92,7 +94,12 @@ export default async function CommunityCircleDetailPage({
 
         {/* Live Chat / Inner Circle Component */}
         <div className="liquid-glass border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
-          <InnerCircleView username={ownerUsername} circleId={circle.id} />
+          <InnerCircleView
+            username={ownerUsername}
+            ownerId={circle.owner_id}
+            circleId={circle.id}
+            isPrivate={circle.is_private}
+          />
         </div>
       </div>
     </div>

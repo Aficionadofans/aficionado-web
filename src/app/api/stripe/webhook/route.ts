@@ -73,21 +73,64 @@ export async function POST(req: Request) {
       break
     }
 
+    case 'checkout.session.completed': {
+      const session = subData as unknown as Stripe.Checkout.Session
+      const metadata = (session.metadata ?? {}) as Record<string, string>
+      if (
+        session.mode === 'payment' &&
+        metadata.type === 'ppv' &&
+        metadata.fan_id &&
+        metadata.content_id
+      ) {
+        const { error } = await supabaseAdmin.from('content_purchases').upsert(
+          {
+            buyer_id: metadata.fan_id,
+            content_id: metadata.content_id,
+            amount_cents: session.amount_total ?? 100,
+            currency: session.currency ?? 'usd',
+            status: 'completed',
+            stripe_checkout_session_id: session.id,
+            stripe_payment_intent_id:
+              typeof session.payment_intent === 'string' ? session.payment_intent : null,
+          },
+          { onConflict: 'stripe_checkout_session_id' },
+        )
+        if (error) console.error('PPV checkout upsert error:', error.message)
+      }
+      break
+    }
+
     case 'payment_intent.succeeded': {
-      // Handle one-time tips
       const pi = subData as unknown as Stripe.PaymentIntent
       const metadata = pi.metadata ?? {}
-      if (metadata.type === 'tip') {
-        const { error } = await supabaseAdmin
-          .from('tips')
-          .insert({
+      const fanId = metadata.fan_id || metadata.fanId
+      const creatorId = metadata.creator_id || metadata.creatorId
+      if (metadata.type === 'ppv' && metadata.content_id && fanId) {
+        const { error } = await supabaseAdmin.from('content_purchases').upsert(
+          {
+            buyer_id: fanId,
+            content_id: metadata.content_id,
+            amount_cents: pi.amount,
+            currency: pi.currency ?? 'usd',
+            status: 'completed',
             stripe_payment_intent_id: pi.id,
-            fan_id: metadata.fan_id,
-            creator_id: metadata.creator_id,
+          },
+          { onConflict: 'stripe_payment_intent_id' },
+        )
+        if (error) console.error('PPV payment intent upsert error:', error.message)
+      } else if (metadata.type === 'tip' && fanId && creatorId) {
+        const { error } = await supabaseAdmin.from('tips').upsert(
+          {
+            payment_intent_id: pi.id,
+            fan_id: fanId,
+            creator_id: creatorId,
             amount: pi.amount,
-            message: metadata.message ?? '',
-          })
-          .select()
+            currency: pi.currency ?? 'usd',
+            status: 'completed',
+            message: metadata.message ?? null,
+          },
+          { onConflict: 'payment_intent_id' },
+        )
         if (error) console.error('Tip insert error:', error.message)
       }
       break

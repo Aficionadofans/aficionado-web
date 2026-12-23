@@ -12,9 +12,9 @@
 
 import type { Database } from './supabase'
 
-export type UserType = 'fan' | 'creator' | 'admin'
-export type ContentVisibility = 'public' | 'subscriber'
-export type ModerationStatus = 'pending' | 'approved' | 'rejected'
+export type UserType = 'fan' | 'aficionado' | 'creator' | 'admin'
+export type ContentVisibility = 'public' | 'subscriber' | 'ppv'
+export type ModerationStatus = 'approved' | 'pending_review' | 'rejected'
 export type SubscriptionStatus = 'active' | 'canceled' | 'past_due'
 
 export type Profile = Database['public']['Tables']['profiles']['Row']
@@ -40,3 +40,6 @@ export type DistributedFeedItem =
 
 export type LocalCreatorItem =
   Database['public']['Functions']['get_local_creators']['Returns'][number]
+
+export type CreatorContentTeaser =
+  Database['public']['Functions']['get_creator_content_teasers']['Returns'][number]

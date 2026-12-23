@@ -1,8 +1,10 @@
 import { type NextRequest, NextResponse } from 'next/server'
+import { createClient } from '@/shared/lib/supabase/server'
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const playbackId = searchParams.get('playbackId')
+  const contentId = searchParams.get('contentId')
   const width = searchParams.get('width') || '400'
 
   if (!playbackId) {
@@ -17,14 +19,29 @@ export async function GET(request: NextRequest) {
       throw new Error('Missing Supabase credentials')
     }
 
+    // Forward the caller's session token so RLS enforces subscriber/PPV access on gated thumbnails
+    const supabase = await createClient()
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    const bearerToken = session?.access_token ?? supabaseAnonKey
+
     const res = await fetch(`${supabaseUrl}/functions/v1/api/mux/sign-thumbnail`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${supabaseAnonKey}`,
+        Authorization: `Bearer ${bearerToken}`,
       },
-      body: JSON.stringify({ playbackId, width }),
+      body: JSON.stringify({
+        playbackId,
+        ...(contentId ? { contentId } : {}),
+        width,
+      }),
     })
+
+    if (res.status === 401 || res.status === 403) {
+      return new NextResponse('Forbidden', { status: 403 })
+    }
 
     if (!res.ok) {
       const text = await res.text()

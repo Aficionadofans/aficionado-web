@@ -113,21 +113,20 @@ export default function CommunitiesHub() {
         .order('created_at', { ascending: false })
 
       if (data) {
-        // Fetch member count for each circle
-        const circlesWithCounts = await Promise.all(
-          data.map(async (circle) => {
-            const { count } = await supabase
-              .from('circle_members')
-              .select('*', { count: 'exact', head: true })
-              .eq('circle_id', circle.id)
-
-            return {
-              ...circle,
-              member_count: count ?? 1,
-            }
-          }),
+        const { data: countsData } = await supabase.rpc('get_circle_member_counts', {
+          p_circle_ids: data.map((c) => c.id),
+        })
+        const countMap = new Map(
+          ((countsData as { circle_id: string; member_count: number }[] | null) ?? []).map(
+            (row) => [row.circle_id, row.member_count],
+          ),
         )
-        setCircles(circlesWithCounts)
+        setCircles(
+          data.map((circle) => ({
+            ...circle,
+            member_count: Number(countMap.get(circle.id) ?? 1),
+          })),
+        )
       }
     } catch (err) {
       console.error('Error fetching circles:', err)

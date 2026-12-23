@@ -113,6 +113,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          is_private: boolean
           name: string
           owner_id: string
         }
@@ -120,6 +121,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_private?: boolean
           name: string
           owner_id: string
         }
@@ -127,6 +129,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          is_private?: boolean
           name?: string
           owner_id?: string
         }
@@ -197,6 +200,84 @@ export type Database = {
           visibility?: string | null
           distribution_mode?: string | null
           target_radius_miles?: number | null
+        }
+        Relationships: []
+      }
+      content_comments: {
+        Row: {
+          author_id: string
+          content_id: string
+          created_at: string
+          id: string
+          text: string
+        }
+        Insert: {
+          author_id: string
+          content_id: string
+          created_at?: string
+          id?: string
+          text: string
+        }
+        Update: {
+          author_id?: string
+          content_id?: string
+          created_at?: string
+          id?: string
+          text?: string
+        }
+        Relationships: []
+      }
+      content_likes: {
+        Row: {
+          content_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          content_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          content_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      content_purchases: {
+        Row: {
+          amount_cents: number
+          buyer_id: string
+          content_id: string
+          created_at: string
+          currency: string
+          id: string
+          status: string
+          stripe_checkout_session_id: string | null
+          stripe_payment_intent_id: string | null
+        }
+        Insert: {
+          amount_cents: number
+          buyer_id: string
+          content_id: string
+          created_at?: string
+          currency?: string
+          id?: string
+          status?: string
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          buyer_id?: string
+          content_id?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          status?: string
+          stripe_checkout_session_id?: string | null
+          stripe_payment_intent_id?: string | null
         }
         Relationships: []
       }
@@ -337,6 +418,24 @@ export type Database = {
         }
         Relationships: []
       }
+      follows: {
+        Row: {
+          created_at: string
+          creator_id: string
+          follower_id: string
+        }
+        Insert: {
+          created_at?: string
+          creator_id: string
+          follower_id: string
+        }
+        Update: {
+          created_at?: string
+          creator_id?: string
+          follower_id?: string
+        }
+        Relationships: []
+      }
       live_messages: {
         Row: {
           author_id: string
@@ -415,9 +514,12 @@ export type Database = {
           goal: string | null
           id: string
           is_admin: boolean
+          monthly_price_cents: number
           platform_fee_percent: number | null
           strictness: string | null
           strikes: number | null
+          stripe_account_id: string | null
+          stripe_price_id: string | null
           user_type: string | null
           username: string | null
           waitlist_goal_reached: boolean | null
@@ -431,9 +533,12 @@ export type Database = {
           goal?: string | null
           id: string
           is_admin?: boolean
+          monthly_price_cents?: number
           platform_fee_percent?: number | null
           strictness?: string | null
           strikes?: number | null
+          stripe_account_id?: string | null
+          stripe_price_id?: string | null
           user_type?: string | null
           username?: string | null
           waitlist_goal_reached?: boolean | null
@@ -447,13 +552,52 @@ export type Database = {
           goal?: string | null
           id?: string
           is_admin?: boolean
+          monthly_price_cents?: number
           platform_fee_percent?: number | null
           strictness?: string | null
           strikes?: number | null
+          stripe_account_id?: string | null
+          stripe_price_id?: string | null
           user_type?: string | null
           username?: string | null
           waitlist_goal_reached?: boolean | null
           zip_code?: string | null
+        }
+        Relationships: []
+      }
+      tips: {
+        Row: {
+          amount: number
+          created_at: string
+          creator_id: string
+          currency: string
+          fan_id: string
+          id: string
+          message: string | null
+          payment_intent_id: string | null
+          status: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          creator_id: string
+          currency?: string
+          fan_id: string
+          id?: string
+          message?: string | null
+          payment_intent_id?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          creator_id?: string
+          currency?: string
+          fan_id?: string
+          id?: string
+          message?: string | null
+          payment_intent_id?: string | null
+          status?: string
         }
         Relationships: []
       }
@@ -492,6 +636,29 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_circle: {
+        Args: { p_circle_id: string; p_user_id?: string }
+        Returns: boolean
+      }
+      get_circle_member_counts: {
+        Args: { p_circle_ids: string[] }
+        Returns: { circle_id: string; member_count: number }[]
+      }
+      get_creator_content_teasers: {
+        Args: { p_creator_id: string }
+        Returns: {
+          author_id: string
+          created_at: string
+          description: string | null
+          id: string
+          is_unlocked: boolean
+          mux_playback_id: string | null
+          price_ppv: number | null
+          status: string
+          title: string
+          visibility: string
+        }[]
+      }
       get_distributed_feed: {
         Args: {
           p_limit?: number
