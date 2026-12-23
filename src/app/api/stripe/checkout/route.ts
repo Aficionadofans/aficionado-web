@@ -11,6 +11,12 @@ function safeRedirectPath(rawPath?: string, fallback = '/home'): string {
   return fallback
 }
 
+function buildReturnUrl(siteUrl: string, path: string, param: string, value: string): string {
+  const url = new URL(path, siteUrl)
+  url.searchParams.set(param, value)
+  return url.toString()
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json()
@@ -100,8 +106,8 @@ export async function POST(req: Request) {
           creator_id: item.author_id,
           content_id: item.id,
         },
-        success_url: `${siteUrl}${returnPath}?unlocked=true`,
-        cancel_url: `${siteUrl}${returnPath}?canceled=true`,
+        success_url: buildReturnUrl(siteUrl, returnPath, 'unlocked', 'true'),
+        cancel_url: buildReturnUrl(siteUrl, returnPath, 'canceled', 'true'),
       })
 
       return NextResponse.json({ url: session.url })
@@ -153,8 +159,8 @@ export async function POST(req: Request) {
             message: message ?? '',
           },
         },
-        success_url: `${siteUrl}${returnPath}?tip=success`,
-        cancel_url: `${siteUrl}${returnPath}?tip=canceled`,
+        success_url: buildReturnUrl(siteUrl, returnPath, 'tip', 'success'),
+        cancel_url: buildReturnUrl(siteUrl, returnPath, 'tip', 'canceled'),
       })
 
       return NextResponse.json({ url: session.url })
@@ -210,8 +216,8 @@ export async function POST(req: Request) {
             }
           : {}),
       },
-      success_url: `${siteUrl}${returnPath}?subscribed=true`,
-      cancel_url: `${siteUrl}${returnPath}?canceled=true`,
+      success_url: buildReturnUrl(siteUrl, returnPath, 'subscribed', 'true'),
+      cancel_url: buildReturnUrl(siteUrl, returnPath, 'canceled', 'true'),
     })
 
     return NextResponse.json({ url: session.url })

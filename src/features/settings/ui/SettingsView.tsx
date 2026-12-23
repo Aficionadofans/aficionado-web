@@ -13,8 +13,9 @@ import {
   Wallet,
   X,
 } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import React, { useState, useTransition } from 'react'
+import React, { useEffect, useState, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/shared/lib/supabase/client'
@@ -168,19 +169,23 @@ function ProfileTab({
       const {
         data: { user },
       } = await supabase.auth.getUser()
+      let profileErr: { message: string } | null = null
       if (user) {
-        await supabase
+        const { error: dbErr } = await supabase
           .from('profiles')
           .update({
             bio: bioVal,
             ...(usernameVal ? { username: usernameVal } : {}),
-            ...(trimmedZip ? { zip_code: trimmedZip } : {}),
+            zip_code: trimmedZip || null,
           })
           .eq('id', user.id)
+        profileErr = dbErr
       }
 
       if (err) {
         setError(err.message)
+      } else if (profileErr) {
+        setError(profileErr.message)
       } else {
         setMessage('Profile updated successfully.')
       }
@@ -396,6 +401,51 @@ function SecurityTab({ email }: { email?: string }) {
 // ── Monetization Tab ───────────────────────────────────────────────────────
 
 function MonetizationTab() {
+  const [loading, setLoading] = useState(true)
+  const [stripeConnected, setStripeConnected] = useState(false)
+  const [tipsTotalCents, setTipsTotalCents] = useState(0)
+  const [activeSubCount, setActiveSubCount] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const loadMonetization = async () => {
+      try {
+        const supabase = createClient()
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user) return
+
+        const [{ data: profile }, { data: tips }, { count: subCount }] = await Promise.all([
+          supabase.from('profiles').select('stripe_account_id').eq('id', user.id).maybeSingle(),
+          supabase
+            .from('tips')
+            .select('amount')
+            .eq('creator_id', user.id)
+            .eq('status', 'completed'),
+          supabase
+            .from('subscriptions')
+            .select('*', { count: 'exact', head: true })
+            .eq('creator_id', user.id)
+            .eq('status', 'active'),
+        ])
+
+        if (!active) return
+        setStripeConnected(Boolean(profile?.stripe_account_id))
+        setTipsTotalCents((tips ?? []).reduce((sum, t) => sum + (t.amount ?? 0), 0))
+        setActiveSubCount(subCount ?? 0)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    loadMonetization()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const formattedTips = `$${(tipsTotalCents / 100).toFixed(2)}`
+
   return (
     <div className="animate-fade-in-up">
       <h2
@@ -414,31 +464,33 @@ function MonetizationTab() {
         Monetization Dashboard
       </h2>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-        {/* Payout card — amber: payment context */}
+        {/* Earnings summary — amber: payment context */}
         <div
           className="p-5 rounded-xl"
           style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)' }}
         >
           <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-monetization)]/80">
-            Available to Payout
+            Completed Tips Received
           </span>
           <div
             className="text-4xl font-bold mt-1.5 mb-1 text-[var(--color-monetization)]"
             style={{ fontFamily: 'var(--font-heading)', letterSpacing: '-0.03em' }}
           >
-            $0.00
+            {loading ? '…' : formattedTips}
           </div>
-          <p className="text-xs text-muted-foreground mb-4">Connect Stripe to enable payouts</p>
-          <button
-            disabled
-            className="w-full py-2 rounded-full text-xs font-semibold opacity-40 cursor-not-allowed"
+          <p className="text-xs text-muted-foreground mb-4">
+            {activeSubCount} active VIP {activeSubCount === 1 ? 'subscriber' : 'subscribers'}
+          </p>
+          <Link
+            href="/creator"
+            className="block w-full py-2 rounded-full text-xs font-semibold text-center"
             style={{
               background: 'var(--color-monetization)',
               color: 'var(--color-monetization-foreground)',
             }}
           >
-            Withdraw to Bank
-          </button>
+            Open Creator Studio
+          </Link>
         </div>
 
         {/* Stripe card */}
@@ -451,25 +503,82 @@ function MonetizationTab() {
         >
           <div>
             <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1">
-              Stripe Account
+              Stripe Connect Payouts
             </span>
             <span className="text-sm font-medium text-foreground flex items-center gap-1.5">
-              <Wallet className="w-4 h-4 text-primary" /> Not connected
+              <Wallet className="w-4 h-4 text-primary" />{' '}
+              {loading ? 'Checking…' : stripeConnected ? 'Connected' : 'Platform Managed'}
             </span>
           </div>
-          <button
+          <Link
+            href="/creator"
             className="px-4 py-2 rounded-full text-xs font-semibold text-foreground transition-all hover:bg-[rgba(255,255,255,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
             style={{ border: '1px solid rgba(255,255,255,0.15)' }}
           >
-            Connect
-          </button>
+            Manage Drops
+          </Link>
         </div>
       </div>
     </div>
   )
 }
 
+interface SubscriptionRow {
+  id: string
+  creator_id: string
+  status: string
+  current_period_end: string
+  creator_username?: string | null
+}
+
 function SubscriptionsTab() {
+  const [loading, setLoading] = useState(true)
+  const [subs, setSubs] = useState<SubscriptionRow[]>([])
+
+  useEffect(() => {
+    let active = true
+    const loadSubs = async () => {
+      try {
+        const supabase = createClient()
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (!user) return
+
+        const { data: subRows } = await supabase
+          .from('subscriptions')
+          .select('id, creator_id, status, current_period_end')
+          .eq('fan_id', user.id)
+          .order('created_at', { ascending: false })
+
+        const rows = subRows ?? []
+        const creatorIds = Array.from(new Set(rows.map((r) => r.creator_id)))
+        let usernameById = new Map<string, string | null>()
+        if (creatorIds.length > 0) {
+          const { data: creators } = await supabase
+            .from('profiles')
+            .select('id, username')
+            .in('id', creatorIds)
+          usernameById = new Map((creators ?? []).map((c) => [c.id, c.username]))
+        }
+
+        if (!active) return
+        setSubs(
+          rows.map((row) => ({
+            ...row,
+            creator_username: usernameById.get(row.creator_id) ?? null,
+          })),
+        )
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    loadSubs()
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <div className="animate-fade-in-up">
       <h2
@@ -478,21 +587,64 @@ function SubscriptionsTab() {
       >
         Active Subscriptions
       </h2>
-      <div
-        className="p-8 rounded-xl text-center"
-        style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)' }}
-      >
+      {loading ? (
         <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-3"
+          className="p-8 rounded-xl text-center text-sm text-muted-foreground"
           style={{
-            background: 'rgba(255,255,255,0.04)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            background: 'rgba(255,255,255,0.02)',
+            border: '1px solid rgba(255,255,255,0.06)',
           }}
         >
-          <StarIcon className="w-5 h-5 text-muted-foreground" />
+          Loading subscriptions…
         </div>
-        <p className="text-sm text-muted-foreground">No active subscriptions yet.</p>
-      </div>
+      ) : subs.length === 0 ? (
+        <div
+          className="p-8 rounded-xl text-center"
+          style={{
+            background: 'rgba(255,255,255,0.02)',
+            border: '1px solid rgba(255,255,255,0.06)',
+          }}
+        >
+          <div
+            className="w-10 h-10 rounded-xl flex items-center justify-center mx-auto mb-3"
+            style={{
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(255,255,255,0.08)',
+            }}
+          >
+            <StarIcon className="w-5 h-5 text-muted-foreground" />
+          </div>
+          <p className="text-sm text-muted-foreground">No active subscriptions yet.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {subs.map((sub) => {
+            const handle = sub.creator_username ? `@${sub.creator_username}` : sub.creator_id
+            const href = `/${encodeURIComponent(sub.creator_username || sub.creator_id)}`
+            return (
+              <Link
+                key={sub.id}
+                href={href}
+                className="flex items-center justify-between p-4 rounded-xl transition-colors hover:bg-[rgba(255,255,255,0.04)]"
+                style={{
+                  background: 'rgba(255,255,255,0.02)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                }}
+              >
+                <div>
+                  <p className="text-sm font-semibold text-foreground">{handle}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Renews / ends {new Date(sub.current_period_end).toLocaleDateString()}
+                  </p>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-primary/15 text-primary border border-primary/30">
+                  {sub.status}
+                </span>
+              </Link>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

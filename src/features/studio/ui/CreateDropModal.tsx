@@ -7,6 +7,7 @@ import { useFormStatus } from 'react-dom'
 import { createPost } from '@/app/(app)/create/actions'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/shared/lib/supabase/client'
+import { extractFunctionsErrorMessage } from '@/shared/lib/supabase/functions-error'
 
 function SubmitButton({ hasMedia, isUploading }: { hasMedia: boolean; isUploading: boolean }) {
   const { pending } = useFormStatus()
@@ -76,7 +77,9 @@ export function CreateDropModal({ onClose }: { onClose: () => void }) {
               : undefined,
         },
       })
-      if (error) throw new Error(error.message || 'Could not start upload')
+      if (error) {
+        throw new Error(await extractFunctionsErrorMessage(error, 'Could not start upload'))
+      }
       if (!data?.url) throw new Error('Upload URL missing from server response')
       setContentId(data.contentId)
       return data.url
@@ -188,8 +191,8 @@ export function CreateDropModal({ onClose }: { onClose: () => void }) {
                       <span className="text-xs text-amber-400 font-semibold">PPV Price ($):</span>
                       <input
                         type="number"
-                        step="0.50"
-                        min="0.99"
+                        step="0.01"
+                        min="1"
                         value={pricePpv}
                         onChange={(e) => setPricePpv(e.target.value)}
                         className="w-24 px-2 py-1 bg-black/50 border border-white/10 rounded-lg text-white text-xs font-bold focus:outline-none focus:border-amber-500"

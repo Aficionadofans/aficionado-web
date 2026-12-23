@@ -4,8 +4,8 @@ import MuxUploader from '@mux/mux-uploader-react'
 import { Sparkles, Video } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
-
 import { createClient } from '@/shared/lib/supabase/client'
+import { extractFunctionsErrorMessage } from '@/shared/lib/supabase/functions-error'
 
 export function VideoUploadForm({
   onUploadStart: _onUploadStart,
@@ -62,7 +62,9 @@ export function VideoUploadForm({
               : undefined,
         },
       })
-      if (error) throw new Error(error.message || 'Could not start upload')
+      if (error) {
+        throw new Error(await extractFunctionsErrorMessage(error, 'Could not start upload'))
+      }
       if (!data?.url) throw new Error('Upload URL missing from server response')
       _onUploadStart?.(data.contentId)
       return data.url

@@ -2,19 +2,103 @@
 
 import { ArrowLeft, MapPin, Send, ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { createClient } from '@/shared/lib/supabase/client'
+
+interface NeighborhoodPost {
+  id: string
+  content: string | null
+  created_at: string
+  author_username: string | null
+}
 
 export function NeighborhoodFeed({ userZipCode = '' }: { userZipCode?: string }) {
-  // Use the verified user's zip code, or fallback to 90210 if none configured
-  const initialZip = userZipCode || '90210'
+  const initialZip = userZipCode.trim()
   const [targetZip, setTargetZip] = useState(initialZip)
+  const [posts, setPosts] = useState<NeighborhoodPost[]>([])
+  const [loading, setLoading] = useState(true)
+  const [draft, setDraft] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const hasZip = Boolean(userZipCode && userZipCode.trim().length > 0)
   const isVerified =
     hasZip &&
+    Boolean(targetZip) &&
     (userZipCode === targetZip ||
       userZipCode.startsWith(targetZip) ||
       targetZip.startsWith(userZipCode))
+
+  const fetchLocalPosts = useCallback(async () => {
+    if (!isVerified || !targetZip) {
+      setPosts([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    try {
+      const supabase = createClient()
+      const { data, error: queryErr } = await supabase
+        .from('posts')
+        .select('id, content, created_at, profiles!inner(username, zip_code)')
+        .is('circle_id', null)
+        .eq('profiles.zip_code', targetZip)
+        .order('created_at', { ascending: false })
+        .limit(30)
+
+      if (queryErr) {
+        setError(queryErr.message)
+        return
+      }
+
+      setPosts(
+        (data ?? []).map((row) => {
+          const prof = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles
+          return {
+            id: row.id,
+            content: row.content,
+            created_at: row.created_at,
+            author_username: (prof as { username?: string | null })?.username ?? null,
+          }
+        }),
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [isVerified, targetZip])
+
+  useEffect(() => {
+    fetchLocalPosts()
+  }, [fetchLocalPosts])
+
+  const handleSend = async () => {
+    const trimmed = draft.trim()
+    if (!trimmed || submitting || !isVerified) return
+    setSubmitting(true)
+    setError(null)
+    try {
+      const supabase = createClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+      if (!user) {
+        setError('Please sign in to post in Local Square.')
+        return
+      }
+      const { error: insertErr } = await supabase.from('posts').insert({
+        author_id: user.id,
+        content: trimmed,
+      })
+      if (insertErr) {
+        setError(insertErr.message)
+        return
+      }
+      setDraft('')
+      await fetchLocalPosts()
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <div className="h-[100dvh] w-full bg-black flex flex-col max-w-md mx-auto relative border-x border-white/5 shadow-2xl">
@@ -22,14 +106,18 @@ export function NeighborhoodFeed({ userZipCode = '' }: { userZipCode?: string })
       <div className="p-4 border-b border-white/10 flex items-center justify-between bg-black/80 backdrop-blur-md sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <Link href="/communities">
-            <button className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-white/10 transition-colors">
+            <button
+              type="button"
+              aria-label="Back to communities"
+              className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center hover:bg-white/10 transition-colors"
+            >
               <ArrowLeft className="w-5 h-5 text-white" />
             </button>
           </Link>
           <div>
             <h1 className="text-lg font-bold text-white">Local Square</h1>
             <p className="text-xs text-primary font-medium flex items-center gap-1">
-              <MapPin className="w-3 h-3" /> Zip: {targetZip}
+              <MapPin className="w-3 h-3" /> Zip: {targetZip || 'Unset'}
             </p>
           </div>
         </div>
@@ -45,7 +133,13 @@ export function NeighborhoodFeed({ userZipCode = '' }: { userZipCode?: string })
             Access Denied
           </h2>
           <p className="text-red-300 font-medium mb-2">
-            You do not live in <span className="text-white font-bold">{targetZip}</span>.
+            {targetZip ? (
+              <>
+                You do not live in <span className="text-white font-bold">{targetZip}</span>.
+              </>
+            ) : (
+              'Set your verified Zip Code to enter your Local Square.'
+            )}
           </p>
           <p className="text-muted-foreground text-sm max-w-[90%] mx-auto mb-8">
             Neighborhood communities are strictly segregated by verified Zip Codes to ensure safe,
@@ -83,59 +177,49 @@ export function NeighborhoodFeed({ userZipCode = '' }: { userZipCode?: string })
         </div>
       ) : (
         <div className="flex-1 flex flex-col animate-fade-in">
-          {/* Feed Switcher Simulation */}
           <div className="p-4 bg-primary/10 border-b border-primary/20 mb-4 flex items-center justify-between">
-            <span className="text-sm font-bold text-primary">Verified Resident</span>
-            <div className="flex gap-2 text-xs text-muted-foreground">
-              <span className="text-white font-medium">Local Feed</span>
-              <span>•</span>
-              <span>Events</span>
-            </div>
+            <span className="text-sm font-bold text-primary">Verified Resident · {targetZip}</span>
+            <span className="text-xs text-white font-medium">Local Feed</span>
           </div>
 
-          {/* Posts */}
-          <div className="flex-1 overflow-y-auto px-4 pb-20 space-y-4 hide-scrollbar">
-            {/* Post 1 */}
-            <div className="glass-panel p-4 rounded-2xl">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full bg-blue-500/20 border border-blue-500/50 flex items-center justify-center">
-                  <span className="text-blue-400 font-bold text-sm">SJ</span>
-                </div>
-                <div>
-                  <h4 className="text-white font-bold text-sm">Sarah Jenkins</h4>
-                  <p className="text-xs text-muted-foreground">2 blocks away • 2h ago</p>
-                </div>
-              </div>
-              <p className="text-sm text-white/90 mb-3">
-                Anyone else&apos;s power flicker just now near Elm St? Wondering if I need to reset
-                the router again.
-              </p>
-              <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                <button className="hover:text-white transition-colors">Like</button>
-                <button className="hover:text-white transition-colors">Comment</button>
-              </div>
+          {error && (
+            <div className="mx-4 mb-3 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400">
+              {error}
             </div>
+          )}
 
-            {/* Post 2 */}
-            <div className="glass-panel p-4 rounded-2xl">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full bg-green-500/20 border border-green-500/50 flex items-center justify-center">
-                  <span className="text-green-400 font-bold text-sm">MB</span>
-                </div>
-                <div>
-                  <h4 className="text-white font-bold text-sm">Marcus Brown</h4>
-                  <p className="text-xs text-muted-foreground">0.5 miles away • 5h ago</p>
-                </div>
+          {/* Real Zip-Scoped Posts */}
+          <div className="flex-1 overflow-y-auto px-4 pb-24 space-y-4 hide-scrollbar">
+            {loading ? (
+              <div className="text-center text-xs text-muted-foreground py-10">
+                Loading neighborhood updates…
               </div>
-              <p className="text-sm text-white/90 mb-3">
-                Hosting a local cleanup at the community park this Saturday at 9 AM! Coffee and
-                donuts provided for anyone who helps out. 🍩☕️
-              </p>
-              <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                <button className="hover:text-white transition-colors">Like</button>
-                <button className="hover:text-white transition-colors">Comment</button>
+            ) : posts.length === 0 ? (
+              <div className="glass-panel p-6 rounded-2xl text-center text-sm text-muted-foreground">
+                No neighborhood updates in {targetZip} yet. Start the conversation below!
               </div>
-            </div>
+            ) : (
+              posts.map((post) => {
+                const label = post.author_username ? `@${post.author_username}` : 'Neighbor'
+                const initial = (post.author_username?.[0] ?? 'N').toUpperCase()
+                return (
+                  <div key={post.id} className="glass-panel p-4 rounded-2xl">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="w-9 h-9 rounded-full bg-primary/15 border border-primary/40 flex items-center justify-center">
+                        <span className="text-primary font-bold text-xs">{initial}</span>
+                      </div>
+                      <div>
+                        <h4 className="text-white font-bold text-sm">{label}</h4>
+                        <p className="text-xs text-muted-foreground">
+                          {new Date(post.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-sm text-white/90 break-words">{post.content}</p>
+                  </div>
+                )
+              })
+            )}
           </div>
 
           {/* Create Post Input */}
@@ -143,27 +227,25 @@ export function NeighborhoodFeed({ userZipCode = '' }: { userZipCode?: string })
             <div className="relative">
               <input
                 type="text"
-                placeholder="Share with the neighborhood..."
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSend()
+                }}
+                placeholder={`Share with neighbors in ${targetZip}...`}
                 className="w-full bg-white/10 border border-white/20 rounded-full py-3 px-4 pr-12 text-sm text-white focus:outline-none focus:border-bio-teal/50 transition-colors backdrop-blur-md"
               />
-              <button className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-bio-teal text-black flex items-center justify-center hover:scale-105 transition-transform">
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={!draft.trim() || submitting}
+                aria-label="Send neighborhood post"
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-bio-teal text-black flex items-center justify-center hover:scale-105 transition-transform disabled:opacity-50"
+              >
                 <Send className="w-4 h-4 ml-1" />
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Demo Controls (Only visible for testing the boundary) */}
-      {isVerified && (
-        <div className="absolute -right-48 top-1/2 -translate-y-1/2 w-40 glass-panel p-4 rounded-xl hidden xl:block">
-          <p className="text-xs text-muted-foreground mb-2">Simulate Boundary:</p>
-          <button
-            onClick={() => setTargetZip('10001')}
-            className="w-full py-2 rounded-lg bg-red-500/20 text-red-400 text-xs font-bold hover:bg-red-500/30 transition-colors"
-          >
-            Visit 10001
-          </button>
         </div>
       )}
     </div>

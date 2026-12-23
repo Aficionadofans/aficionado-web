@@ -3,27 +3,65 @@
 import { Calendar, Lock, UploadCloud, X } from 'lucide-react'
 import type React from 'react'
 import { useState } from 'react'
+import { createClient } from '@/shared/lib/supabase/client'
+import { extractFunctionsErrorMessage } from '@/shared/lib/supabase/functions-error'
 
 export function TimeCapsuleModal({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null)
   const [description, setDescription] = useState('')
   const [unlockDate, setUnlockDate] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!file || !unlockDate) return
+    if (!file || !unlockDate || isSubmitting) return
 
+    setError(null)
     setIsSubmitting(true)
 
-    // Mock upload delay
-    await new Promise((resolve) => setTimeout(resolve, 2000))
+    try {
+      const supabase = createClient()
+      const { data: uploadMeta, error: fnError } = await supabase.functions.invoke(
+        'api/mux/upload',
+        {
+          body: {
+            title: `Time Capsule (Target: ${new Date(unlockDate).toLocaleDateString()})`,
+            description: description.trim() || `Scheduled capsule drop (${unlockDate})`,
+            visibility: 'subscriber',
+          },
+        },
+      )
 
-    setSuccess(true)
-    setTimeout(() => {
-      onClose()
-    }, 2000)
+      if (fnError) {
+        throw new Error(await extractFunctionsErrorMessage(fnError, 'Could not start upload'))
+      }
+      if (!uploadMeta?.url) {
+        throw new Error('Mux upload URL missing from server response')
+      }
+
+      const putRes = await fetch(uploadMeta.url, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': file.type || 'video/mp4',
+        },
+        body: file,
+      })
+
+      if (!putRes.ok) {
+        throw new Error(`Upload rejected with status ${putRes.status}`)
+      }
+
+      setSuccess(true)
+      setTimeout(() => {
+        onClose()
+      }, 1500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload time capsule')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -35,6 +73,7 @@ export function TimeCapsuleModal({ onClose }: { onClose: () => void }) {
             Bury Time Capsule
           </h2>
           <button
+            type="button"
             onClick={onClose}
             disabled={isSubmitting || success}
             className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-muted-foreground hover:bg-white/10 hover:text-white transition-colors disabled:opacity-50"
@@ -49,9 +88,9 @@ export function TimeCapsuleModal({ onClose }: { onClose: () => void }) {
               <div className="w-16 h-16 rounded-full bg-indigo-500/20 flex items-center justify-center mb-4">
                 <Lock className="w-8 h-8 text-indigo-400" />
               </div>
-              <h3 className="text-2xl font-bold text-white mb-2">Capsule Buried!</h3>
+              <h3 className="text-2xl font-bold text-white mb-2">Capsule Uploaded!</h3>
               <p className="text-muted-foreground text-center">
-                Your fans will be eagerly awaiting the unlock date.
+                Your VIP drop is processing on Mux and will publish shortly.
               </p>
             </div>
           ) : (
@@ -70,7 +109,7 @@ export function TimeCapsuleModal({ onClose }: { onClose: () => void }) {
                   {file ? (
                     <div className="text-center">
                       <div className="text-indigo-400 font-bold mb-1">{file.name}</div>
-                      <div className="text-xs text-muted-foreground">Ready to seal</div>
+                      <div className="text-xs text-muted-foreground">Ready to upload</div>
                     </div>
                   ) : (
                     <>
@@ -84,7 +123,7 @@ export function TimeCapsuleModal({ onClose }: { onClose: () => void }) {
 
               <div>
                 <label className="block text-sm font-medium text-muted-foreground mb-2 flex items-center gap-2">
-                  <Calendar className="w-4 h-4" /> Unlock Date
+                  <Calendar className="w-4 h-4" /> Target Date
                 </label>
                 <input
                   type="datetime-local"
@@ -102,17 +141,26 @@ export function TimeCapsuleModal({ onClose }: { onClose: () => void }) {
                 <textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Tell your fans what they're waiting for..."
+                  placeholder="Tell your fans what's inside this drop..."
                   className="w-full h-24 bg-white/5 border border-white/10 rounded-xl p-3 text-white placeholder:text-muted-foreground focus:outline-none focus:border-indigo-500/50 transition-colors resize-none text-sm"
                 ></textarea>
               </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2"
+                >
+                  {error}
+                </p>
+              )}
 
               <button
                 type="submit"
                 disabled={isSubmitting || !file || !unlockDate}
                 className="w-full flex items-center justify-center gap-2 py-4 rounded-full bg-indigo-500 text-white font-bold tracking-wider hover:bg-indigo-400 transition-all shadow-[0_0_20px_rgba(99,102,241,0.3)] hover:shadow-[0_0_30px_rgba(99,102,241,0.5)] disabled:opacity-50 disabled:active:scale-100 active:scale-95"
               >
-                <span>{isSubmitting ? 'Sealing Capsule...' : 'Bury Capsule'}</span>
+                <span>{isSubmitting ? 'Uploading Drop...' : 'Upload VIP Drop'}</span>
                 {!isSubmitting && <Lock className="w-4 h-4 ml-1" />}
               </button>
             </form>

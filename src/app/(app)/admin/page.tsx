@@ -2,6 +2,7 @@ import { Mail, ShieldCheck, Users } from 'lucide-react'
 import Link from 'next/link'
 import { createClient } from '@/shared/lib/supabase/server'
 import { EmptyState, SectionHeader, StatCounter } from '@/shared/ui/core'
+import { ModerationActionButtons } from './ModerationActionButtons'
 
 export const metadata = { title: 'Admin Dashboard' }
 
@@ -99,20 +100,7 @@ export default async function AdminDashboardPage() {
                   >
                     {c.title}
                   </Link>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => {}}
-                      className="text-[11px] px-2.5 py-1 rounded-md font-semibold bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 transition-colors"
-                    >
-                      Approve
-                    </button>
-                    <button
-                      onClick={() => {}}
-                      className="text-[11px] px-2.5 py-1 rounded-md font-semibold bg-destructive/10 text-destructive border border-destructive/30 hover:bg-destructive/20 transition-colors"
-                    >
-                      Reject
-                    </button>
-                  </div>
+                  <ModerationActionButtons contentId={c.id} />
                 </div>
               ))}
             </div>
@@ -201,17 +189,7 @@ export default async function AdminDashboardPage() {
             <Link
               key={item.href}
               href={item.href}
-              className="group rounded-xl p-4 transition-all duration-200 hover:-translate-y-0.5"
-              style={{
-                background: 'rgba(255,255,255,0.02)',
-                border: '1px solid rgba(255,255,255,0.06)',
-              }}
-              onMouseEnter={(e) => {
-                ;(e.currentTarget as HTMLElement).style.borderColor = 'rgba(0,212,200,0.25)'
-              }}
-              onMouseLeave={(e) => {
-                ;(e.currentTarget as HTMLElement).style.borderColor = 'rgba(255,255,255,0.06)'
-              }}
+              className="group rounded-xl p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/25 border border-white/5 bg-white/[0.02]"
             >
               <Icon className="w-5 h-5 text-primary mb-2.5 transition-transform group-hover:scale-110" />
               <div className="text-sm font-semibold text-foreground">{item.label}</div>

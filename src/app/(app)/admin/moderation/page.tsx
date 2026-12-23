@@ -1,6 +1,7 @@
 import { ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-react'
 import Link from 'next/link'
 import { createClient } from '@/shared/lib/supabase/server'
+import { ModerationActionButtons } from '../ModerationActionButtons'
 
 export const metadata = { title: 'Moderation — Admin' }
 
@@ -78,6 +79,7 @@ export default async function AdminModerationPage() {
                       <ExternalLink className="w-3 h-3" /> View Content
                     </Link>
                   </div>
+                  <ModerationActionButtons contentId={c.id} />
                 </div>
               )
             })}

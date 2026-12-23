@@ -4,9 +4,23 @@ import { Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { TopicPills } from './TopicPills'
 
-export function DiscoverySearch() {
-  const [query, setQuery] = useState('')
+interface DiscoverySearchProps {
+  query?: string
+  onQueryChange?: (nextQuery: string) => void
+}
+
+export function DiscoverySearch({ query: controlledQuery, onQueryChange }: DiscoverySearchProps) {
+  const [internalQuery, setInternalQuery] = useState('')
   const [activeFilter, setActiveFilter] = useState<string | null>(null)
+
+  const query = controlledQuery ?? internalQuery
+  const setQuery = (next: string) => {
+    if (onQueryChange) {
+      onQueryChange(next)
+    } else {
+      setInternalQuery(next)
+    }
+  }
 
   const handleFilterClick = (filter: string) => {
     if (activeFilter === filter) {
@@ -37,6 +51,7 @@ export function DiscoverySearch() {
         />
         {query && (
           <button
+            type="button"
             onClick={() => {
               setQuery('')
               setActiveFilter(null)

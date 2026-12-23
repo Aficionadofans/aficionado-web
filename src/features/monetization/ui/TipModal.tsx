@@ -21,12 +21,14 @@ export function TipModal({
   const [customAmount, setCustomAmount] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const PRESETS = [5, 10, 20, 50]
 
   const handlePresetClick = (val: number) => {
     setAmount(val)
     setCustomAmount('')
+    setError(null)
   }
 
   const handleCustomChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,10 +36,16 @@ export function TipModal({
     if (/^\d*$/.test(val)) {
       setCustomAmount(val)
       setAmount(Number(val) || 0)
+      setError(null)
     }
   }
 
   const handleSubmit = async (formData: FormData) => {
+    setError(null)
+    if (amount < 1) {
+      setError('Minimum tip amount is $1.')
+      return
+    }
     setIsSubmitting(true)
     try {
       const res = await submitTip(formData)
@@ -48,7 +56,7 @@ export function TipModal({
         setTimeout(() => onClose(), 2000)
       }
     } catch (e) {
-      console.error(e)
+      setError(e instanceof Error ? e.message : 'Unable to start tip checkout. Please try again.')
       setIsSubmitting(false)
     }
   }
@@ -189,6 +197,15 @@ export function TipModal({
                   border: '1px solid rgba(255,255,255,0.08)',
                 }}
               />
+
+              {error && (
+                <p
+                  role="alert"
+                  className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2 text-center"
+                >
+                  {error}
+                </p>
+              )}
 
               <Button
                 type="submit"

@@ -18,18 +18,29 @@ export default async function CreatorPage() {
 
   if (profile?.user_type === 'fan') redirect('/home')
 
-  // Flagged content needing review
-  const { data: flaggedContent } = await supabase
-    .from('content')
-    .select('id, title, moderation_status, created_at')
-    .eq('author_id', user.id)
-    .eq('moderation_status', 'pending_review')
-    .order('created_at', { ascending: false })
-    .limit(5)
+  const [{ data: recentContent }, { data: flaggedContent }] = await Promise.all([
+    supabase
+      .from('content')
+      .select('id, title, moderation_status, created_at')
+      .eq('author_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(5),
+    supabase
+      .from('content')
+      .select('id, title, moderation_status, created_at')
+      .eq('author_id', user.id)
+      .eq('moderation_status', 'pending_review')
+      .order('created_at', { ascending: false })
+      .limit(5),
+  ])
 
   return (
     <div className="min-h-screen bg-background">
-      <CreatorStudio username={profile?.username ?? ''} flaggedContent={flaggedContent ?? []} />
+      <CreatorStudio
+        username={profile?.username ?? ''}
+        recentContent={recentContent ?? []}
+        flaggedContent={flaggedContent ?? []}
+      />
     </div>
   )
 }

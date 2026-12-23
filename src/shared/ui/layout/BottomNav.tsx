@@ -9,7 +9,10 @@ export function BottomNav({ navItems, pathname }: { navItems: NavigationItems; p
       aria-label="Mobile Bottom Navigation"
       className="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md md:hidden"
     >
-      <div className="grid grid-cols-5 h-16 items-center px-2 rounded-full liquid-glass-raised shadow-[0_16px_40px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.1)]">
+      <div
+        className="grid h-16 items-center px-2 rounded-full liquid-glass-raised shadow-[0_16px_40px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.1)]"
+        style={{ gridTemplateColumns: `repeat(${Math.max(navItems.length, 1)}, minmax(0, 1fr))` }}
+      >
         {navItems.map((item) => {
           const Icon = item.icon
           const isActive =

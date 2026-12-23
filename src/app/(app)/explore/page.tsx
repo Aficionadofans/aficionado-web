@@ -1,14 +1,8 @@
-import { Compass, Hash, MapPin, Star } from 'lucide-react'
+import { Compass, Star } from 'lucide-react'
 import Link from 'next/link'
-import { CircleHighlight } from '@/features/explore/ui/CircleHighlight'
-import { CreatorSpotlight } from '@/features/explore/ui/CreatorSpotlight'
-import { CuratorCard } from '@/features/explore/ui/CuratorCard'
-import { DiscoverySearch } from '@/features/explore/ui/DiscoverySearch'
-import { LocalCreatorGrid } from '@/features/explore/ui/LocalCreatorGrid'
+import { ExploreDirectory } from '@/features/explore/ui/ExploreDirectory'
 import { WhatCreatorsSaySection } from '@/features/studio/ui/WhatCreatorsSaySection'
 import { createClient } from '@/shared/lib/supabase/server'
-import { SectionHeader } from '@/shared/ui/core'
-import { RevealSection } from '@/shared/ui/motion/RevealSection'
 
 export default async function ExplorePage() {
   const supabase = await createClient()
@@ -67,7 +61,7 @@ export default async function ExplorePage() {
     : [{ data: [] }, { data: [] }]
 
   const blockedIds = new Set((blockedRows ?? []).map((b) => b.blocked_id))
-  const followedIds = new Set((followRows ?? []).map((f) => f.creator_id))
+  const followedIds = (followRows ?? []).map((f) => f.creator_id)
 
   const { data: featuredCreatorsRaw } = await supabase
     .from('profiles')
@@ -81,7 +75,7 @@ export default async function ExplorePage() {
   const { data: activeCircles } = await supabase
     .from('circles')
     .select('id, name, description')
-    .limit(4) // Strictly limit to 4 per day
+    .limit(8)
 
   const { data: creatorSpotlights } = await supabase
     .from('creator_spotlights')
@@ -114,121 +108,47 @@ export default async function ExplorePage() {
           </p>
         </header>
 
-        <DiscoverySearch />
+        <ExploreDirectory
+          userId={user?.id ?? null}
+          userZip={userZip}
+          localCreators={localCreators}
+          featuredCreators={featuredCreators}
+          followedIds={followedIds}
+          activeCircles={activeCircles ?? []}
+          spotlights={creatorSpotlights ?? []}
+        />
 
-        <div>
-          {/* Near You — Local Discovery Engine */}
-          {userZip && (
-            <>
-              <section aria-label="Creators Near You">
-                <SectionHeader
-                  variant="editorial"
-                  number="00"
-                  label="NEAR YOU"
-                  title={`Creators in ${userZip}`}
-                  icon={<MapPin className="w-5 h-5" />}
-                />
-                <LocalCreatorGrid creators={localCreators} userZip={userZip} />
-              </section>
-              <hr className="section-divider my-8" />
-            </>
-          )}
+        <hr className="section-divider my-8" />
 
-          <section aria-label="Today&apos;s Featured Voices">
-            <SectionHeader
-              variant="editorial"
-              number={userZip ? '01' : '01'}
-              label="FEATURED VOICES"
-              title="Today's Voices"
-              icon={<Star className="w-5 h-5" />}
-            />
+        {/* What creators say after working with us */}
+        <section aria-label="What creators say after working with us">
+          <WhatCreatorsSaySection />
+        </section>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {featuredCreators && featuredCreators.length > 0 ? (
-                featuredCreators.map((creator, index) => (
-                  <RevealSection key={creator.id} delay={index * 80}>
-                    <CuratorCard
-                      creator={creator}
-                      index={index}
-                      initialFollowing={followedIds.has(creator.id)}
-                      isOwnProfile={user?.id === creator.id}
-                    />
-                  </RevealSection>
-                ))
-              ) : (
-                <div className="col-span-2 p-6 rounded-2xl liquid-glass-panel text-center">
-                  <p className="text-muted-foreground text-sm font-medium">
-                    No creators featured today. Check back tomorrow!
-                  </p>
-                </div>
-              )}
+        <hr className="section-divider my-8" />
+
+        {/* Curated Feed Stopper */}
+        <div className="pt-12 pb-8 text-center animate-fade-in-up">
+          <div className="w-20 h-1 bg-gradient-to-r from-transparent via-primary/50 to-transparent mx-auto rounded-full mb-6"></div>
+          <div className="liquid-glass p-8 rounded-3xl border border-white/10 max-w-lg mx-auto relative overflow-hidden shadow-2xl">
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-20 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
+            <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center mx-auto mb-4">
+              <Compass className="w-6 h-6 text-primary" />
             </div>
-          </section>
-
-          <hr className="section-divider my-8" />
-
-          <section aria-label="Featured Community Circles">
-            <SectionHeader
-              variant="editorial"
-              number="02"
-              label="COMMUNITY HUBS"
-              title="Featured Circles"
-              icon={<Hash className="w-5 h-5" />}
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {activeCircles && activeCircles.length > 0 ? (
-                activeCircles.map((circle, index) => (
-                  <RevealSection key={circle.id} delay={index * 80}>
-                    <CircleHighlight circle={circle} index={index} />
-                  </RevealSection>
-                ))
-              ) : (
-                <div className="col-span-2 p-6 rounded-2xl liquid-glass-panel text-center">
-                  <p className="text-muted-foreground text-sm font-medium">
-                    No active circles found right now.
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
-
-          <hr className="section-divider my-8" />
-
-          <CreatorSpotlight spotlights={creatorSpotlights || []} />
-
-          <hr className="section-divider my-8" />
-
-          {/* What creators say after working with us */}
-          <section aria-label="What creators say after working with us">
-            <WhatCreatorsSaySection />
-          </section>
-
-          <hr className="section-divider my-8" />
-
-          {/* Curated Feed Stopper */}
-          <div className="pt-12 pb-8 text-center animate-fade-in-up">
-            <div className="w-20 h-1 bg-gradient-to-r from-transparent via-primary/50 to-transparent mx-auto rounded-full mb-6"></div>
-            <div className="liquid-glass p-8 rounded-3xl border border-white/10 max-w-lg mx-auto relative overflow-hidden shadow-2xl">
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-20 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
-              <div className="w-12 h-12 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center mx-auto mb-4">
-                <Compass className="w-6 h-6 text-primary" />
-              </div>
-              <h3 className="text-xl font-bold text-off-white mb-2 tracking-wide">
-                You&apos;re all caught up for today!
-              </h3>
-              <p className="text-muted-foreground text-xs sm:text-sm max-w-md mx-auto mb-6 leading-relaxed text-pretty">
-                That&apos;s everything in today&apos;s digest. We limit daily content to help
-                protect your attention and focus.
-              </p>
-              <Link
-                href="/home"
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-primary text-primary-foreground font-bold text-xs sm:text-sm tracking-wide hover:bg-primary-hover transition-all shadow-[0_0_20px_rgba(0,212,200,0.3)] hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
-              >
-                <span>Return to Feed</span>
-                <span>→</span>
-              </Link>
-            </div>
+            <h3 className="text-xl font-bold text-off-white mb-2 tracking-wide">
+              You&apos;re all caught up for today!
+            </h3>
+            <p className="text-muted-foreground text-xs sm:text-sm max-w-md mx-auto mb-6 leading-relaxed text-pretty">
+              That&apos;s everything in today&apos;s digest. We limit daily content to help protect
+              your attention and focus.
+            </p>
+            <Link
+              href="/home"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-primary text-primary-foreground font-bold text-xs sm:text-sm tracking-wide hover:bg-primary-hover transition-all shadow-[0_0_20px_rgba(0,212,200,0.3)] hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+            >
+              <span>Return to Feed</span>
+              <span>→</span>
+            </Link>
           </div>
         </div>
       </div>

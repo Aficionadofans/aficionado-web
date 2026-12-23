@@ -62,10 +62,10 @@ export function LandingFooter() {
               Platform
             </h4>
             <a
-              href="#features"
+              href="#services"
               className="text-muted-foreground hover:text-primary transition-colors"
             >
-              Features
+              Services
             </a>
             <a
               href="#showcase"
@@ -90,10 +90,10 @@ export function LandingFooter() {
               Creator Login
             </NextLink>
             <NextLink
-              href="/monetization"
+              href="/creator"
               className="text-muted-foreground hover:text-primary transition-colors"
             >
-              Direct Payouts
+              Creator Studio
             </NextLink>
             <NextLink
               href="/login?mode=signup"

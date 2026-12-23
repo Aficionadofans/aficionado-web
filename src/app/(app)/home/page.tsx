@@ -119,10 +119,11 @@ export default async function HomePage() {
     }
   })
 
-  // 3. Fetch recent posts (drops) for followed & subscribed creators
+  // 3. Fetch recent public posts (drops) for followed & subscribed creators
   const { data: postsData } = await supabase
     .from('posts')
     .select('id, author_id, content, media_url, created_at, profiles!inner(username, avatar_url)')
+    .is('circle_id', null)
     .in('author_id', feedUserIds)
     .order('created_at', { ascending: false })
     .limit(10)

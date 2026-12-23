@@ -2,6 +2,7 @@ import { CheckCircle2, Sparkles } from 'lucide-react'
 import { notFound } from 'next/navigation'
 import { createClient } from '@/shared/lib/supabase/server'
 import type { Profile } from '@/shared/types/database'
+import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/core/avatar'
 import WaitlistForm from './waitlist-form'
 
 type CreatorPreview = Pick<Profile, 'id' | 'username' | 'avatar_url' | 'bio'>
@@ -33,11 +34,15 @@ export default async function VIPDropPage({ params }: { params: Promise<{ userna
       <div className="max-w-md w-full liquid-glass border-white/10 rounded-2xl p-8 text-center space-y-6">
         {/* Creator Avatar */}
         <div className="relative w-24 h-24 mx-auto">
-          <img
-            src={creator.avatar_url || '/default-avatar.png'}
-            alt={creator.username || 'Creator'}
-            className="w-full h-full rounded-full object-cover border-2 border-primary"
-          />
+          <Avatar className="w-full h-full border-2 border-primary">
+            <AvatarImage
+              src={creator.avatar_url || undefined}
+              alt={creator.username || 'Creator'}
+            />
+            <AvatarFallback className="text-2xl font-bold bg-white/10 text-primary">
+              {(creator.username?.[0] || 'C').toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
           <span className="absolute bottom-0 right-0 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border border-background">
             <Sparkles className="w-3 h-3" /> VIP
           </span>

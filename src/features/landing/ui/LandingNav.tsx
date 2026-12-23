@@ -84,11 +84,11 @@ export function LandingNav() {
       {mobileMenuOpen && (
         <div className="md:hidden mt-2 mx-auto max-w-5xl pointer-events-auto rounded-2xl liquid-glass border border-white/12 p-5 flex flex-col gap-4 animate-fade-in-up shadow-2xl">
           <a
-            href="#features"
+            href="#services"
             onClick={() => setMobileMenuOpen(false)}
             className="text-sm font-semibold text-muted-foreground hover:text-primary py-1"
           >
-            Features
+            Services
           </a>
           <a
             href="#showcase"

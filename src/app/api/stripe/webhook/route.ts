@@ -69,7 +69,10 @@ export async function POST(req: Request) {
         { onConflict: 'stripe_subscription_id' },
       )
 
-      if (error) console.error('Supabase upsert error:', error.message)
+      if (error) {
+        console.error('Supabase upsert error:', error.message)
+        return NextResponse.json({ error: error.message }, { status: 500 })
+      }
       break
     }
 
@@ -95,7 +98,10 @@ export async function POST(req: Request) {
           },
           { onConflict: 'stripe_checkout_session_id' },
         )
-        if (error) console.error('PPV checkout upsert error:', error.message)
+        if (error) {
+          console.error('PPV checkout upsert error:', error.message)
+          return NextResponse.json({ error: error.message }, { status: 500 })
+        }
       }
       break
     }
@@ -117,7 +123,10 @@ export async function POST(req: Request) {
           },
           { onConflict: 'stripe_payment_intent_id' },
         )
-        if (error) console.error('PPV payment intent upsert error:', error.message)
+        if (error) {
+          console.error('PPV payment intent upsert error:', error.message)
+          return NextResponse.json({ error: error.message }, { status: 500 })
+        }
       } else if (metadata.type === 'tip' && fanId && creatorId) {
         const { error } = await supabaseAdmin.from('tips').upsert(
           {
@@ -131,7 +140,10 @@ export async function POST(req: Request) {
           },
           { onConflict: 'payment_intent_id' },
         )
-        if (error) console.error('Tip insert error:', error.message)
+        if (error) {
+          console.error('Tip insert error:', error.message)
+          return NextResponse.json({ error: error.message }, { status: 500 })
+        }
       }
       break
     }

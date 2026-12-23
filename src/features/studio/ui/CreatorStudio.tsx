@@ -32,6 +32,7 @@ interface FlaggedItem {
 
 interface CreatorStudioProps {
   username: string
+  recentContent?: FlaggedItem[]
   flaggedContent?: FlaggedItem[]
 }
 
@@ -67,7 +68,11 @@ interface QuickAction {
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function CreatorStudio({ username, flaggedContent = [] }: CreatorStudioProps) {
+export function CreatorStudio({
+  username,
+  recentContent = [],
+  flaggedContent = [],
+}: CreatorStudioProps) {
   const [isDropModalOpen, setIsDropModalOpen] = useState(false)
   const [isTimeCapsuleModalOpen, setIsTimeCapsuleModalOpen] = useState(false)
   const [isImportFansModalOpen, setIsImportFansModalOpen] = useState(false)
@@ -126,9 +131,8 @@ export function CreatorStudio({ username, flaggedContent = [] }: CreatorStudioPr
     },
   ]
 
-  // Placeholder recent content items (first 5 from flagged + padding with stubs)
   const recentContentItems: Array<{ id: string; title: string; moderation_status: string }> =
-    flaggedContent.length > 0 ? flaggedContent.slice(0, 5) : []
+    recentContent.length > 0 ? recentContent.slice(0, 5) : flaggedContent.slice(0, 5)
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 md:py-12 pb-20 md:pb-12">
