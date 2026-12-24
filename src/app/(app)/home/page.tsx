@@ -68,6 +68,7 @@ export default async function HomePage() {
       author_id: item.author_id,
       mux_playback_id: item.mux_playback_id,
       description: item.description,
+      visibility: item.visibility,
       moderation_status: item.moderation_status,
       status: item.status,
       created_at: item.created_at,
@@ -83,7 +84,7 @@ export default async function HomePage() {
     const { data: fallbackContent } = await supabase
       .from('content')
       .select(
-        'id, author_id, mux_playback_id, description, moderation_status, status, profiles!inner(username, avatar_url), created_at',
+        'id, author_id, mux_playback_id, description, visibility, moderation_status, status, profiles!inner(username, avatar_url), created_at',
       )
       .or(`author_id.in.(${feedUserIds.join(',')}),visibility.eq.public`)
       .eq('moderation_status', 'approved')
@@ -110,6 +111,7 @@ export default async function HomePage() {
       creator: (profile as { username?: string })?.username ?? 'unknown',
       description: (c.description as string) ?? '',
       playbackId: c.mux_playback_id as string | null,
+      visibility: (c.visibility as Content['visibility'] | undefined) ?? undefined,
       likes: '0',
       comments: '0',
       isSubscribed: authorId ? authorId === user.id || subscribedIds.has(authorId) : false,

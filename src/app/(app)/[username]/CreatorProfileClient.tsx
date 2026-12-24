@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { InnerCircleView } from '@/features/circles/ui/InnerCircleView'
 import { TipModal } from '@/features/monetization/ui/TipModal'
 import { cn } from '@/lib/utils'
+import { getMuxThumbnailUrl } from '@/shared/lib/mux/thumbnail'
 import { createClient } from '@/shared/lib/supabase/client'
 import type { CreatorContentTeaser, Profile } from '@/shared/types/database'
 
@@ -377,19 +378,29 @@ export function CreatorProfileClient({
                     animationDelay: `${index * 0.05}s`,
                   }}
                 >
-                  {item.is_unlocked && item.mux_playback_id ? (
-                    <Image
-                      src={`/api/mux/thumbnail?playbackId=${encodeURIComponent(item.mux_playback_id)}&contentId=${encodeURIComponent(item.id)}&width=400`}
-                      alt={item.title || 'Video thumbnail'}
-                      fill
-                      unoptimized
-                      className="object-cover transition-transform duration-500 group-hover:scale-110"
-                    />
-                  ) : (
-                    <div className="w-full h-full bg-white/5 transition-transform duration-500 group-hover:scale-110 flex items-center justify-center">
-                      <Play className="w-6 h-6 text-white/30" />
-                    </div>
-                  )}
+                  {(() => {
+                    const thumbnailUrl = item.is_unlocked
+                      ? getMuxThumbnailUrl({
+                          playbackId: item.mux_playback_id,
+                          contentId: item.id,
+                          visibility: item.visibility,
+                          width: 400,
+                        })
+                      : null
+                    return thumbnailUrl ? (
+                      <Image
+                        src={thumbnailUrl}
+                        alt={item.title || 'Video thumbnail'}
+                        fill
+                        unoptimized
+                        className="object-cover transition-transform duration-500 group-hover:scale-110"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-white/5 transition-transform duration-500 group-hover:scale-110 flex items-center justify-center">
+                        <Play className="w-6 h-6 text-white/30" />
+                      </div>
+                    )
+                  })()}
                   {!item.is_unlocked && (
                     <div className="absolute inset-0 bg-black/70 backdrop-blur-xs flex flex-col items-center justify-center gap-1.5 p-2 text-center">
                       <div className="w-8 h-8 rounded-full bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shadow-[0_0_10px_rgba(245,158,11,0.3)]">

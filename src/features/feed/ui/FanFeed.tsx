@@ -4,6 +4,7 @@ import { Compass, MapPin } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { getMuxThumbnailUrl } from '@/shared/lib/mux/thumbnail'
 import type { Content, Profile } from '@/shared/types/database'
 import { RevealSection } from '@/shared/ui/motion/RevealSection'
 import { type Drop, DropZoneCarousel } from './DropZoneCarousel'
@@ -11,6 +12,7 @@ import { type Drop, DropZoneCarousel } from './DropZoneCarousel'
 export type Video = Pick<Content, 'id' | 'description'> & {
   creator: Profile['username']
   playbackId?: string | null
+  visibility?: Content['visibility']
   likes: string
   comments: string
   isSubscribed: boolean
@@ -74,9 +76,12 @@ export function FanFeed({ videos, drops }: { videos: Video[]; drops: Drop[] }) {
           </div>
         ) : (
           videos.map((video, index) => {
-            const thumbnailUrl = video.playbackId
-              ? `/api/mux/thumbnail?playbackId=${encodeURIComponent(video.playbackId)}&contentId=${encodeURIComponent(video.id)}&width=400`
-              : null
+            const thumbnailUrl = getMuxThumbnailUrl({
+              playbackId: video.playbackId,
+              contentId: video.id,
+              visibility: video.visibility,
+              width: 400,
+            })
             const card = (
               <Link
                 href={`/content/${video.id}`}

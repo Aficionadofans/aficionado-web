@@ -45,4 +45,52 @@ describe('GET /api/mux/thumbnail', () => {
     )
     vi.unstubAllGlobals()
   })
+
+  it('redirects public assets (signed: false) to unsigned Mux thumbnail URL with width', async () => {
+    mockGetSession.mockResolvedValue({
+      data: { session: null },
+    })
+
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ token: null, signed: false }), { status: 200 }),
+      )
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const req = new NextRequest(
+      'https://aficionado.fans/api/mux/thumbnail?playbackId=publicPb&width=640',
+    )
+    const res = await GET(req)
+
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe(
+      'https://image.mux.com/publicPb/thumbnail.jpg?width=640',
+    )
+    vi.unstubAllGlobals()
+  })
+
+  it('redirects signed assets with ?token= parameter', async () => {
+    mockGetSession.mockResolvedValue({
+      data: { session: { access_token: 'user-jwt-token' } },
+    })
+
+    const fetchSpy = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ token: 'signed.jwt.token', signed: true }), { status: 200 }),
+      )
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const req = new NextRequest(
+      'https://aficionado.fans/api/mux/thumbnail?playbackId=privatePb&contentId=cnt1',
+    )
+    const res = await GET(req)
+
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe(
+      'https://image.mux.com/privatePb/thumbnail.jpg?token=signed.jwt.token',
+    )
+    vi.unstubAllGlobals()
+  })
 })
