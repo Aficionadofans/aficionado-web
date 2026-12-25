@@ -137,8 +137,8 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="text-2xl font-bold text-white mb-4">12. Contact Us</h2>
             <p>
-              Questions about this Privacy Policy may be sent to: [Privacy Contact
-              Email:support@aficionado.fans].
+              Questions about this Privacy Policy may be sent to: Privacy Contact Email:
+              support@aficionado.fans.
             </p>
           </section>
         </div>

@@ -86,7 +86,7 @@ describe('AuthForm', () => {
     const user = await renderSignup()
 
     // Switch to aficionado user type
-    await user.click(screen.getByRole('button', { name: /i'm an aficionado/i }))
+    await user.click(screen.getByRole('button', { name: /i'm a creator/i }))
     await fillSignupFields(user)
 
     // Check Terms but leave Creator Agreement unchecked

@@ -63,7 +63,7 @@ const heroCards = [
     id: 5,
     video: 'https://framerusercontent.com/assets/18EExDeOIlPsFnEV5Fcbku7gdmo.mp4',
     poster:
-      'https://images.unsplash.com/photo-1483721074892-4a858076436c?q=80&w=600&auto=format&fit=crop',
+      'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=600&auto=format&fit=crop',
     title: 'Fitness Reel',
     rotate: 3,
     yOffset: 8,

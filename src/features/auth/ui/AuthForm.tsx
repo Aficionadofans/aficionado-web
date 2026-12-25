@@ -275,7 +275,7 @@ export function AuthForm() {
                       key={t}
                       type="button"
                       onClick={() => setUserType(t)}
-                      aria-label={t === 'fan' ? "I'm a Fan" : "I'm an Aficionado"}
+                      aria-label={t === 'fan' ? "I'm a Fan" : "I'm a Creator"}
                       className={[
                         'relative z-10 flex-1 py-2 text-sm font-medium rounded-lg transition-colors duration-150 focus-visible:outline-none',
                         userType === t

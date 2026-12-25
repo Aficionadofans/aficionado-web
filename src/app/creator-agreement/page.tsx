@@ -100,7 +100,7 @@ export default function CreatorAgreementPage() {
             <h2 className="text-2xl font-bold text-white mb-4">8. Ownership and License</h2>
             <p>
               Creator retains ownership of original content unless a separate written transfer is
-              agreed. Creator grants Aficionado.Fans a worldwide, royalty-free, sublicensesable
+              agreed. Creator grants Aficionado.Fans a worldwide, royalty-free, sublicensable
               license to host, reproduce, display, distribute, adapt, and promote the content for
               platform operation, marketing, and discovery features.
             </p>
@@ -135,7 +135,7 @@ export default function CreatorAgreementPage() {
           <section>
             <h2 className="text-2xl font-bold text-white mb-4">12. Governing Law</h2>
             <p>
-              This Agreement is governed by the laws of Delaware and California states). Any dispute
+              This Agreement is governed by the laws of Delaware and California states. Any dispute
               resolution method should be specified in the campaign terms or platform rules.
             </p>
           </section>

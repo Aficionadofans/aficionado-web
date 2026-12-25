@@ -76,10 +76,10 @@ export default function TermsOfServicePage() {
             <h2 className="text-2xl font-bold text-white mb-4">5. User Content</h2>
             <p>
               You retain ownership of content you submit, upload, or post, but you grant
-              Aficionado.Fans a worldwide, non-exclusive, royalty-free, transferable,
-              sublicencesable license to host, store, reproduce, display, distribute, modify, adapt,
-              publish, and otherwise use your content for operating, improving, promoting, and
-              developing the Service.
+              Aficionado.Fans a worldwide, non-exclusive, royalty-free, transferable, sublicensable
+              license to host, store, reproduce, display, distribute, modify, adapt, publish, and
+              otherwise use your content for operating, improving, promoting, and developing the
+              Service.
             </p>
           </section>
 
@@ -333,9 +333,9 @@ export default function TermsOfServicePage() {
           <section>
             <h2 className="text-2xl font-bold text-white mb-4">2. Designated Agent</h2>
             <p>
-              Our designated copyright contact is: [ DMCA Agent Name: AficionadoFansMediia Inc. /
-              Email: support@aficionado.fans/ Mailing Address: 123 E San Carlos street, ste 391, San
-              Jose, CA, 95112].
+              Our designated copyright contact is: DMCA Agent Name: AficionadoFansMedia Inc. /
+              Email: support@aficionado.fans / Mailing Address: 123 E San Carlos Street, Ste 391,
+              San Jose, CA 95112.
             </p>
           </section>
 
