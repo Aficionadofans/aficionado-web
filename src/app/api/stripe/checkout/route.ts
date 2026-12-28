@@ -1,5 +1,11 @@
+import { createClient as createAdminClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { getStripe } from '@/lib/stripe'
+import {
+  appendPpvSuccessParams,
+  buildPpvConnectParams,
+  validatePurchasablePpvContent,
+} from '@/shared/lib/stripe/ppv'
 import { createClient } from '@/shared/lib/supabase/server'
 
 function safeRedirectPath(rawPath?: string, fallback = '/home'): string {
@@ -51,33 +57,65 @@ export async function POST(req: Request) {
       if (!contentId) {
         return NextResponse.json({ error: 'contentId is required' }, { status: 400 })
       }
-      const { data: teaserRows } = await supabase.rpc('get_creator_content_teasers', {
-        p_creator_id: creatorId ?? '',
-      })
-      const item = (
-        (teaserRows as
-          | {
-              id: string
-              author_id: string
-              title: string
-              visibility: string
-              price_ppv: number | null
-            }[]
-          | null) ?? []
-      ).find((row) => row.id === contentId)
-      if (item?.visibility !== 'ppv' || !item.price_ppv) {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+      if (!supabaseUrl || !serviceRoleKey) {
+        return NextResponse.json({ error: 'Server misconfiguration' }, { status: 500 })
+      }
+
+      const supabaseAdmin = createAdminClient(supabaseUrl, serviceRoleKey)
+      const { data: item } = await supabaseAdmin
+        .from('content')
+        .select('id, author_id, title, visibility, price_ppv, status, moderation_status')
+        .eq('id', contentId)
+        .maybeSingle()
+
+      const validation = validatePurchasablePpvContent(item, user.id)
+      if (!validation.ok || !item) {
+        return NextResponse.json(
+          { error: validation.ok ? 'PPV content unavailable' : validation.error },
+          { status: 400 },
+        )
+      }
+
+      const { data: blocked } = await supabaseAdmin
+        .from('blocked_users')
+        .select('id')
+        .eq('blocker_id', user.id)
+        .eq('blocked_id', item.author_id)
+        .maybeSingle()
+      if (blocked) {
         return NextResponse.json({ error: 'PPV content unavailable' }, { status: 400 })
       }
-      if (item.author_id === user.id) {
-        return NextResponse.json({ error: 'Cannot purchase your own content' }, { status: 400 })
+
+      const { data: existingPurchase } = await supabaseAdmin
+        .from('content_purchases')
+        .select('id')
+        .eq('buyer_id', user.id)
+        .eq('content_id', item.id)
+        .eq('status', 'completed')
+        .maybeSingle()
+      if (existingPurchase) {
+        return NextResponse.json(
+          { error: 'Content already unlocked', alreadyUnlocked: true },
+          { status: 409 },
+        )
       }
 
-      const unitAmount = Math.round(Number(item.price_ppv) * 100)
-      if (!Number.isFinite(unitAmount) || unitAmount < 100) {
-        return NextResponse.json({ error: 'Invalid PPV price' }, { status: 400 })
-      }
+      const { data: creatorProfile } = await supabaseAdmin
+        .from('profiles')
+        .select('stripe_account_id, platform_fee_percent')
+        .eq('id', item.author_id)
+        .maybeSingle()
+
+      const connectParams = buildPpvConnectParams({
+        amountCents: validation.amountCents,
+        stripeAccountId: creatorProfile?.stripe_account_id,
+        platformFeePercent: creatorProfile?.platform_fee_percent,
+      })
 
       const returnPath = safeRedirectPath(nextPath, `/content/${item.id}`)
+      const baseSuccessUrl = new URL(returnPath, siteUrl).toString()
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         mode: 'payment',
@@ -87,12 +125,13 @@ export async function POST(req: Request) {
             price_data: {
               currency: 'usd',
               product_data: { name: `Unlock Drop: ${item.title}` },
-              unit_amount: unitAmount,
+              unit_amount: validation.amountCents,
             },
             quantity: 1,
           },
         ],
         payment_intent_data: {
+          ...connectParams,
           metadata: {
             type: 'ppv',
             fan_id: user.id,
@@ -106,7 +145,7 @@ export async function POST(req: Request) {
           creator_id: item.author_id,
           content_id: item.id,
         },
-        success_url: buildReturnUrl(siteUrl, returnPath, 'unlocked', 'true'),
+        success_url: appendPpvSuccessParams(baseSuccessUrl, item.id),
         cancel_url: buildReturnUrl(siteUrl, returnPath, 'canceled', 'true'),
       })
 

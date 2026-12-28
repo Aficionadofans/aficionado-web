@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { AlertTriangle, Lock } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Lock } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ProcessingVideoClient } from '@/features/studio/ui/ProcessingVideoClient'
@@ -8,6 +8,7 @@ import type { ContentWithProfile } from '@/shared/types/database'
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/core/avatar'
 import { MuxVideoPlayer } from './MuxVideoPlayer'
 import { UnlockContentButton } from './UnlockContentButton'
+import { UnlockStatusClient } from './UnlockStatusClient'
 
 async function getContent(
   id: string,
@@ -92,8 +93,21 @@ async function signPlayback(
   }
 }
 
-export default async function ContentPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ContentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ unlocked?: string; canceled?: string; session_id?: string }>
+}) {
   const { id } = await params
+  const resolvedSearchParams = await searchParams
+  const unlockedParam = resolvedSearchParams.unlocked === 'true'
+  const canceledParam = resolvedSearchParams.canceled === 'true'
+  const sessionId =
+    typeof resolvedSearchParams.session_id === 'string'
+      ? resolvedSearchParams.session_id
+      : undefined
   const { content, authorized } = await getContent(id)
 
   if (!content) {
@@ -142,6 +156,14 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
         )}
       </div>
 
+      {/* Post-checkout confirmation banner */}
+      {authorized && unlockedParam && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>Drop unlocked — enjoy!</span>
+        </div>
+      )}
+
       {/* Video Player / Paywall Section */}
       <div className="aspect-video bg-black/80 rounded-2xl overflow-hidden border border-border/50 shadow-2xl relative ring-1 ring-white/10">
         {!authorized ? (
@@ -157,6 +179,12 @@ export default async function ContentPage({ params }: { params: Promise<{ id: st
                 ? `Unlock this one-time drop from @${profile?.username || 'this creator'}.`
                 : `This video is exclusively for subscribers of @${profile?.username || 'this creator'}. Subscribe to unlock this and all subscriber content.`}
             </p>
+            {unlockedParam && <UnlockStatusClient contentId={content.id} sessionId={sessionId} />}
+            {!unlockedParam && canceledParam && (
+              <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+                Checkout canceled — you weren&apos;t charged.
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-3">
               <UnlockContentButton
                 creatorId={content.author_id}

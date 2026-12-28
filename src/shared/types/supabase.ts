@@ -256,6 +256,7 @@ export type Database = {
           status: string
           stripe_checkout_session_id: string | null
           stripe_payment_intent_id: string | null
+          updated_at: string
         }
         Insert: {
           amount_cents: number
@@ -267,6 +268,7 @@ export type Database = {
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
+          updated_at?: string
         }
         Update: {
           amount_cents?: number
@@ -278,6 +280,7 @@ export type Database = {
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
+          updated_at?: string
         }
         Relationships: []
       }

@@ -1,6 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import Stripe from 'stripe'
+import {
+  type PpvDbClient,
+  transitionPpvPurchaseStatus,
+  upsertPpvPurchase,
+} from '@/shared/lib/stripe/ppv'
 import type { SubscriptionStatus } from '@/shared/types/database'
 
 export async function POST(req: Request) {
@@ -81,25 +86,44 @@ export async function POST(req: Request) {
       const metadata = (session.metadata ?? {}) as Record<string, string>
       if (
         session.mode === 'payment' &&
+        session.payment_status === 'paid' &&
         metadata.type === 'ppv' &&
         metadata.fan_id &&
         metadata.content_id
       ) {
-        const { error } = await supabaseAdmin.from('content_purchases').upsert(
-          {
-            buyer_id: metadata.fan_id,
-            content_id: metadata.content_id,
-            amount_cents: session.amount_total ?? 100,
-            currency: session.currency ?? 'usd',
-            status: 'completed',
-            stripe_checkout_session_id: session.id,
-            stripe_payment_intent_id:
-              typeof session.payment_intent === 'string' ? session.payment_intent : null,
-          },
-          { onConflict: 'stripe_checkout_session_id' },
-        )
+        const { error } = await upsertPpvPurchase(supabaseAdmin as unknown as PpvDbClient, {
+          buyerId: metadata.fan_id,
+          contentId: metadata.content_id,
+          amountCents: session.amount_total ?? 100,
+          currency: session.currency ?? 'usd',
+          status: 'completed',
+          stripeCheckoutSessionId: session.id,
+          stripePaymentIntentId:
+            typeof session.payment_intent === 'string' ? session.payment_intent : null,
+        })
         if (error) {
           console.error('PPV checkout upsert error:', error.message)
+          return NextResponse.json({ error: error.message }, { status: 500 })
+        }
+      }
+      break
+    }
+
+    case 'checkout.session.expired': {
+      const session = subData as unknown as Stripe.Checkout.Session
+      const metadata = (session.metadata ?? {}) as Record<string, string>
+      if (session.mode === 'payment' && metadata.type === 'ppv') {
+        const { error } = await transitionPpvPurchaseStatus(
+          supabaseAdmin as unknown as PpvDbClient,
+          {
+            stripeCheckoutSessionId: session.id,
+            stripePaymentIntentId:
+              typeof session.payment_intent === 'string' ? session.payment_intent : null,
+            nextStatus: 'failed',
+          },
+        )
+        if (error) {
+          console.error('PPV session expired transition error:', error.message)
           return NextResponse.json({ error: error.message }, { status: 500 })
         }
       }
@@ -112,17 +136,14 @@ export async function POST(req: Request) {
       const fanId = metadata.fan_id || metadata.fanId
       const creatorId = metadata.creator_id || metadata.creatorId
       if (metadata.type === 'ppv' && metadata.content_id && fanId) {
-        const { error } = await supabaseAdmin.from('content_purchases').upsert(
-          {
-            buyer_id: fanId,
-            content_id: metadata.content_id,
-            amount_cents: pi.amount,
-            currency: pi.currency ?? 'usd',
-            status: 'completed',
-            stripe_payment_intent_id: pi.id,
-          },
-          { onConflict: 'stripe_payment_intent_id' },
-        )
+        const { error } = await upsertPpvPurchase(supabaseAdmin as unknown as PpvDbClient, {
+          buyerId: fanId,
+          contentId: metadata.content_id,
+          amountCents: pi.amount,
+          currency: pi.currency ?? 'usd',
+          status: 'completed',
+          stripePaymentIntentId: pi.id,
+        })
         if (error) {
           console.error('PPV payment intent upsert error:', error.message)
           return NextResponse.json({ error: error.message }, { status: 500 })
@@ -142,6 +163,63 @@ export async function POST(req: Request) {
         )
         if (error) {
           console.error('Tip insert error:', error.message)
+          return NextResponse.json({ error: error.message }, { status: 500 })
+        }
+      }
+      break
+    }
+
+    case 'payment_intent.payment_failed': {
+      const pi = subData as unknown as Stripe.PaymentIntent
+      if (pi.metadata?.type === 'ppv') {
+        const { error } = await transitionPpvPurchaseStatus(
+          supabaseAdmin as unknown as PpvDbClient,
+          {
+            stripePaymentIntentId: pi.id,
+            nextStatus: 'failed',
+          },
+        )
+        if (error) {
+          console.error('PPV payment failed transition error:', error.message)
+          return NextResponse.json({ error: error.message }, { status: 500 })
+        }
+      }
+      break
+    }
+
+    case 'charge.refunded': {
+      const charge = subData as unknown as Stripe.Charge
+      const piId = typeof charge.payment_intent === 'string' ? charge.payment_intent : null
+      const isFullRefund = charge.refunded || charge.amount_refunded >= charge.amount
+      if (piId && isFullRefund) {
+        const { error } = await transitionPpvPurchaseStatus(
+          supabaseAdmin as unknown as PpvDbClient,
+          {
+            stripePaymentIntentId: piId,
+            nextStatus: 'refunded',
+          },
+        )
+        if (error) {
+          console.error('PPV refund transition error:', error.message)
+          return NextResponse.json({ error: error.message }, { status: 500 })
+        }
+      }
+      break
+    }
+
+    case 'charge.dispute.created': {
+      const dispute = subData as unknown as Stripe.Dispute
+      const piId = typeof dispute.payment_intent === 'string' ? dispute.payment_intent : null
+      if (piId) {
+        const { error } = await transitionPpvPurchaseStatus(
+          supabaseAdmin as unknown as PpvDbClient,
+          {
+            stripePaymentIntentId: piId,
+            nextStatus: 'disputed',
+          },
+        )
+        if (error) {
+          console.error('PPV dispute transition error:', error.message)
           return NextResponse.json({ error: error.message }, { status: 500 })
         }
       }
